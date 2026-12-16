@@ -1,0 +1,137 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="using:GTAnimator.App.Controls"
+        x:Class="GTAnimator.App.MainWindow"
+        Title="GTAnimator"
+        Width="1280" Height="800" MinWidth="900" MinHeight="560"
+        WindowState="Maximized" WindowStartupLocation="CenterScreen"
+        Background="#181818">
+  <DockPanel>
+
+    <Menu x:Name="MainMenu" DockPanel.Dock="Top" Background="#1F1F1F" Padding="6,2">
+      <MenuItem Header="{DynamicResource menu.file}">
+        <MenuItem Header="{DynamicResource menu.file.new}" IsEnabled="False" />
+        <MenuItem x:Name="OpenFile" Header="{DynamicResource menu.file.open}" InputGesture="Ctrl+O" />
+        <MenuItem x:Name="SearchGame" Header="{DynamicResource menu.file.search}" InputGesture="Ctrl+F" />
+        <Separator />
+        <MenuItem x:Name="PickPed" Header="{DynamicResource menu.file.ped}" InputGesture="Ctrl+P" />
+        <MenuItem x:Name="ImportPed" Header="{DynamicResource menu.file.importPed}" />
+        <MenuItem x:Name="RemovePed" Header="{DynamicResource menu.file.removePed}" IsEnabled="False" />
+        <Separator />
+        <MenuItem Header="{DynamicResource menu.file.save}" IsEnabled="False" />
+        <MenuItem Header="{DynamicResource menu.file.export}" IsEnabled="False" />
+        <Separator />
+        <MenuItem x:Name="Exit" Header="{DynamicResource menu.file.exit}" />
+      </MenuItem>
+      <MenuItem Header="{DynamicResource menu.edit}">
+        <MenuItem x:Name="AddKey" Header="{DynamicResource menu.edit.addKey}" InputGesture="K" />
+        <MenuItem x:Name="RemoveKey" Header="{DynamicResource menu.edit.removeKey}" InputGesture="Delete" />
+        <Separator />
+        <MenuItem x:Name="Languages" Header="{DynamicResource menu.edit.language}" />
+        <MenuItem x:Name="GamePaths" Header="{DynamicResource menu.edit.gamePaths}" />
+      </MenuItem>
+      <MenuItem Header="{DynamicResource menu.view}">
+        <MenuItem x:Name="ShowProperties" Header="{DynamicResource menu.view.properties}" ToggleType="CheckBox" IsChecked="True" />
+        <MenuItem x:Name="ShowTimeline" Header="{DynamicResource menu.view.timeline}" ToggleType="CheckBox" IsChecked="True" />
+        <MenuItem x:Name="ShowGrid" Header="{DynamicResource menu.view.grid}" ToggleType="CheckBox" IsChecked="True" />
+        <MenuItem x:Name="ShowBones" Header="{DynamicResource menu.view.bones}" ToggleType="CheckBox" IsChecked="True" />
+        <Separator />
+        <MenuItem x:Name="ResetCamera" Header="{DynamicResource menu.view.resetCamera}" InputGesture="Home" />
+        <MenuItem x:Name="FullScreen" Header="{DynamicResource menu.view.fullscreen}" InputGesture="F11" />
+      </MenuItem>
+      <MenuItem Header="{DynamicResource menu.help}">
+        <MenuItem x:Name="About" Header="{DynamicResource menu.help.about}" />
+      </MenuItem>
+    </Menu>
+
+    <Grid x:Name="Root" RowDefinitions="*,Auto,230" Margin="3">
+      <Grid x:Name="Areas" ColumnDefinitions="*,Auto,300">
+        <Border Classes="area">
+          <Panel>
+            <c:Viewport x:Name="View" />
+            <Border x:Name="Busy" IsVisible="False" Background="#E0232323" CornerRadius="6" Padding="20,14"
+                    HorizontalAlignment="Center" VerticalAlignment="Center">
+              <StackPanel Spacing="10" MinWidth="260">
+                <TextBlock x:Name="BusyText" HorizontalAlignment="Center" />
+                <ProgressBar IsIndeterminate="True" MinHeight="4" Height="4" />
+              </StackPanel>
+            </Border>
+          </Panel>
+        </Border>
+        <GridSplitter x:Name="RightSplitter" Grid.Column="1" ResizeDirection="Columns" />
+
+        <Border x:Name="PropertiesArea" Grid.Column="2" Classes="area">
+          <DockPanel>
+            <Border DockPanel.Dock="Top" Classes="header">
+              <TextBlock Classes="heading" Text="{DynamicResource panel.properties}" />
+            </Border>
+            <Panel>
+              <TextBlock x:Name="NoSkeleton" Classes="muted" Text="{DynamicResource panel.noSkeleton}"
+                         HorizontalAlignment="Center" VerticalAlignment="Center" />
+              <Grid x:Name="SkeletonProperties" RowDefinitions="Auto,*,Auto,Auto" IsVisible="False">
+                <TextBlock Classes="muted" Text="{DynamicResource panel.bones}" Margin="12,10,12,4" />
+                <TreeView x:Name="Bones" Grid.Row="1" Background="Transparent" />
+                <GridSplitter Grid.Row="2" ResizeDirection="Rows" Background="#333333" />
+                <Panel Grid.Row="3" Margin="12">
+                  <TextBlock x:Name="NoSelection" Classes="muted" Text="{DynamicResource panel.noSelection}"
+                             HorizontalAlignment="Center" />
+                  <StackPanel x:Name="BoneProperties" Spacing="6" IsVisible="False">
+                    <TextBlock x:Name="BoneName" FontWeight="SemiBold" Margin="0,0,0,8" />
+                    <TextBlock Classes="muted" Text="{DynamicResource panel.rotation}" />
+                    <Grid ColumnDefinitions="22,*" RowDefinitions="Auto,4,Auto,4,Auto">
+                      <TextBlock Text="X" VerticalAlignment="Center" />
+                      <NumericUpDown x:Name="RotationX" Grid.Column="1" Minimum="-180" Maximum="180" FormatString="0.0" />
+                      <TextBlock Grid.Row="2" Text="Y" VerticalAlignment="Center" />
+                      <NumericUpDown x:Name="RotationY" Grid.Row="2" Grid.Column="1" Minimum="-180" Maximum="180" FormatString="0.0" />
+                      <TextBlock Grid.Row="4" Text="Z" VerticalAlignment="Center" />
+                      <NumericUpDown x:Name="RotationZ" Grid.Row="4" Grid.Column="1" Minimum="-180" Maximum="180" FormatString="0.0" />
+                    </Grid>
+                  </StackPanel>
+                </Panel>
+              </Grid>
+            </Panel>
+          </DockPanel>
+        </Border>
+      </Grid>
+
+      <GridSplitter x:Name="BottomSplitter" Grid.Row="1" ResizeDirection="Rows" />
+
+      <Border x:Name="TimelineArea" Grid.Row="2" Classes="area">
+        <DockPanel>
+          <Border DockPanel.Dock="Top" Classes="header">
+            <Grid ColumnDefinitions="*,Auto,*">
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <TextBlock Classes="heading" Text="{DynamicResource timeline.title}" />
+                <ComboBox x:Name="Clips" IsVisible="False" MinWidth="220" MinHeight="22" Height="22" Padding="8,0" />
+              </StackPanel>
+              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+                <Button x:Name="First" Classes="transport" ToolTip.Tip="{DynamicResource timeline.first}">
+                  <PathIcon Data="{StaticResource IconFirst}" />
+                </Button>
+                <Button x:Name="Previous" Classes="transport" ToolTip.Tip="{DynamicResource timeline.previous}">
+                  <PathIcon Data="{StaticResource IconPrevious}" />
+                </Button>
+                <Button x:Name="Play" Classes="transport" Width="44">
+                  <PathIcon x:Name="PlayIcon" Data="{StaticResource IconPlay}" />
+                </Button>
+                <Button x:Name="Next" Classes="transport" ToolTip.Tip="{DynamicResource timeline.next}">
+                  <PathIcon Data="{StaticResource IconNext}" />
+                </Button>
+                <Button x:Name="Last" Classes="transport" ToolTip.Tip="{DynamicResource timeline.last}">
+                  <PathIcon Data="{StaticResource IconLast}" />
+                </Button>
+              </StackPanel>
+              <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="6">
+                <TextBlock Classes="muted" Text="{DynamicResource timeline.frame}" VerticalAlignment="Center" />
+                <TextBlock x:Name="FrameText" VerticalAlignment="Center" MinWidth="56" />
+              </StackPanel>
+            </Grid>
+          </Border>
+          <ScrollViewer>
+            <c:Timeline x:Name="Tracks" />
+          </ScrollViewer>
+        </DockPanel>
+      </Border>
+    </Grid>
+  </DockPanel>
+</Window>

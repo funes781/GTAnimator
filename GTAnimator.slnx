@@ -1,0 +1,7 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/GTAnimator.App/GTAnimator.App.csproj" />
+    <Project Path="src/GTAnimator.Core/GTAnimator.Core.csproj" />
+    <Project Path="src/GTAnimator.Formats/GTAnimator.Formats.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,34 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="GTAnimator.App.SetupWindow"
+        Title="GTAnimator"
+        Width="600" SizeToContent="Height" CanResize="False"
+        WindowStartupLocation="CenterScreen"
+        Background="#232323">
+  <StackPanel Margin="24" Spacing="16">
+    <TextBlock Text="{DynamicResource setup.intro}" TextWrapping="Wrap" />
+
+    <StackPanel Spacing="4">
+      <TextBlock Text="Grand Theft Auto V" FontWeight="SemiBold" />
+      <Grid ColumnDefinitions="*,8,Auto">
+        <TextBox x:Name="GtaPath" />
+        <Button x:Name="GtaBrowse" Grid.Column="2" Content="{DynamicResource setup.browse}" />
+      </Grid>
+      <TextBlock x:Name="GtaStatus" FontSize="11" MinHeight="15" />
+    </StackPanel>
+
+    <StackPanel Spacing="4">
+      <TextBlock Text="Red Dead Redemption 2" FontWeight="SemiBold" />
+      <Grid ColumnDefinitions="*,8,Auto">
+        <TextBox x:Name="RdrPath" />
+        <Button x:Name="RdrBrowse" Grid.Column="2" Content="{DynamicResource setup.browse}" />
+      </Grid>
+      <TextBlock x:Name="RdrStatus" FontSize="11" MinHeight="15" />
+    </StackPanel>
+
+    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+      <Button x:Name="Cancel" MinWidth="90" HorizontalContentAlignment="Center" />
+      <Button x:Name="Confirm" MinWidth="90" HorizontalContentAlignment="Center" Classes="accent" IsDefault="True" />
+    </StackPanel>
+  </StackPanel>
+</Window>

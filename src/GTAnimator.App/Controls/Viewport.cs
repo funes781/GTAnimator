@@ -1,0 +1,246 @@
+using System.Globalization;
+using System.Numerics;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Media;
+using GTAnimator.Core;
+
+namespace GTAnimator.App.Controls;
+
+/// <summary>Widok 3D: siatka, osie, szkielet. Lewy/środkowy przycisk: obrót, kółko: zoom, klik: wybór stawu.</summary>
+public sealed class Viewport : Control
+{
+    private const float Near = 0.1f;
+    private static readonly IBrush Back = new SolidColorBrush(Color.Parse("#393939"));
+    private static readonly IPen Grid = new Pen(new SolidColorBrush(Color.Parse("#474747")));
+    private static readonly Color Red = Color.Parse("#B4434E"), Green = Color.Parse("#6E9B2F"), Blue = Color.Parse("#3B74B5");
+    private static readonly IPen AxisX = new Pen(new SolidColorBrush(Red), 1.3);
+    private static readonly IPen AxisY = new Pen(new SolidColorBrush(Green), 1.3);
+    private static readonly IPen BonePen = new Pen(new SolidColorBrush(Color.Parse("#B8B8B8")), 4, lineCap: PenLineCap.Round);
+    private static readonly IPen ThinPen = new Pen(new SolidColorBrush(Color.Parse("#9CB6DC")), 1.2);
+    private static readonly IPen SelectedPen = new Pen(new SolidColorBrush(Color.Parse("#FFA033")), 5, lineCap: PenLineCap.Round);
+
+    private EditorState? _state;
+    private float _yaw, _pitch, _distance;
+    private bool _showGrid = true, _showBones = true, _dragging;
+    private Point _last, _pressed;
+    private Point[] _joints = [];
+    private readonly MeshRenderer _renderer = new();
+    private object? _grounded;
+    private Matrix4x4[] _bind = [];
+    private float _lift;
+
+    public Viewport()
+    {
+        ClipToBounds = true;
+        Focusable = true;
+        ResetCamera();
+    }
+
+    public bool ShowGrid
+    {
+        get => _showGrid;
+        set { _showGrid = value; InvalidateVisual(); }
+    }
+
+    public bool ShowBones
+    {
+        get => _showBones;
+        set { _showBones = value; InvalidateVisual(); }
+    }
+
+    public void Attach(EditorState state)
+    {
+        _state = state;
+        state.Changed += InvalidateVisual;
+    }
+
+    public void ResetCamera()
+    {
+        (_yaw, _pitch, _distance) = (215, 22, 5);
+        InvalidateVisual();
+    }
+
+    public override void Render(DrawingContext context)
+    {
+        context.FillRectangle(Back, new Rect(Bounds.Size));
+
+        if (_showGrid)
+        {
+            for (var i = -8; i <= 8; i++)
+            {
+                if (i == 0) continue;
+                var o = i * 0.25f;
+                Line(context, Grid, new Vector3(o, -2, 0), new Vector3(o, 2, 0));
+                Line(context, Grid, new Vector3(-2, o, 0), new Vector3(2, o, 0));
+            }
+            Line(context, AxisX, new Vector3(-2, 0, 0), new Vector3(2, 0, 0));
+            Line(context, AxisY, new Vector3(0, -2, 0), new Vector3(0, 2, 0));
+        }
+
+        DrawCharacter(context);
+        DrawGizmo(context);
+    }
+
+    private void DrawCharacter(DrawingContext context)
+    {
+        if (_state?.Skeleton is not { } skeleton)
+        {
+            _joints = [];
+            return;
+        }
+
+        var model = _state.Model;
+        if (_grounded != (object?)model && model is not null || model is null && _grounded != skeleton)
+        {
+            // Korzeń postaci GTA jest w biodrach, więc całość trzeba podnieść, żeby stopy stały na siatce.
+            _grounded = (object?)model ?? skeleton;
+            _bind = skeleton.World();
+            _lift = -(model?.Meshes.SelectMany(m => m.Positions).Min(p => p.Z) ?? _bind.Min(m => m.Translation.Z));
+        }
+
+        var pose = skeleton.World(_state.Clip, _state.Frame);
+        _joints = pose.Select(m => Project(ToCamera(m.Translation + new Vector3(0, 0, _lift)))).ToArray();
+
+        if (model is not null)
+        {
+            var bones = new Matrix4x4[pose.Length];
+            for (var i = 0; i < pose.Length; i++)
+            {
+                Matrix4x4.Invert(_bind[i], out var inverse);
+                bones[i] = inverse * pose[i];
+            }
+            var scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
+            var size = PixelSize.FromSize(Bounds.Size, scale);
+            if (size.Width > 0 && size.Height > 0)
+            {
+                var focal = (float)(Math.Min(Bounds.Width, Bounds.Height) * 1.6 * scale);
+                var image = _renderer.Render(model, bones, Camera(), size, focal);
+                context.DrawImage(image, new Rect(Bounds.Size));
+            }
+        }
+
+        if (_showBones) DrawBones(context, skeleton, model is not null);
+    }
+
+    /// <summary>To samo przekształcenie co ToCamera, jako macierz dla rasteryzatora.</summary>
+    private Matrix4x4 Camera()
+    {
+        var origin = ToCamera(new Vector3(0, 0, _lift));
+        Vector3 x = ToCamera(new Vector3(1, 0, _lift)) - origin, y = ToCamera(new Vector3(0, 1, _lift)) - origin,
+            z = ToCamera(new Vector3(0, 0, _lift + 1)) - origin;
+        return new Matrix4x4(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, origin.X, origin.Y, origin.Z, 1);
+    }
+
+    /// <summary>Na tle modelu kości są cieńsze, żeby go nie zasłaniać.</summary>
+    private void DrawBones(DrawingContext context, Skeleton skeleton, bool thin)
+    {
+        var radius = thin ? 2 : 4;
+        for (var i = 0; i < skeleton.Bones.Count; i++)
+        {
+            var parent = skeleton.Bones[i].Parent;
+            if (parent >= 0)
+                context.DrawLine(parent == _state!.SelectedBone ? SelectedPen : thin ? ThinPen : BonePen,
+                    _joints[parent], _joints[i]);
+        }
+        for (var i = 0; i < _joints.Length; i++)
+            context.DrawEllipse(i == _state!.SelectedBone ? Brushes.Orange : Brushes.Gainsboro, null, _joints[i],
+                radius, radius);
+    }
+
+    /// <summary>Wskaźnik orientacji osi w prawym górnym rogu.</summary>
+    private void DrawGizmo(DrawingContext context)
+    {
+        var center = new Point(Bounds.Width - 42, 42);
+        (Vector3 Axis, Color Color, string Name)[] axes =
+            [(Vector3.UnitX, Red, "X"), (Vector3.UnitY, Green, "Y"), (Vector3.UnitZ, Blue, "Z")];
+        foreach (var (axis, color, name) in axes.OrderByDescending(a => Rotate(a.Axis).Depth))
+        {
+            var v = Rotate(axis);
+            var end = center + new Point(v.X * 24, -v.Up * 24);
+            var brush = new SolidColorBrush(color);
+            context.DrawLine(new Pen(brush, 2), center, end);
+            context.DrawEllipse(brush, null, end, 7.5, 7.5);
+            var label = new FormattedText(name, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+                Typeface.Default, 10, Brushes.White);
+            context.DrawText(label, end - new Point(label.Width / 2, label.Height / 2));
+        }
+    }
+
+    private (float X, float Depth, float Up) Rotate(Vector3 p)
+    {
+        var (sinYaw, cosYaw) = MathF.SinCos(_yaw * MathF.PI / 180);
+        var (sinPitch, cosPitch) = MathF.SinCos(_pitch * MathF.PI / 180);
+        var x = p.X * cosYaw - p.Y * sinYaw;
+        var y = p.X * sinYaw + p.Y * cosYaw;
+        return (x, y * cosPitch - p.Z * sinPitch, y * sinPitch + p.Z * cosPitch);
+    }
+
+    /// <summary>Współrzędne kamery: X w prawo, Y w górę, Z w głąb.</summary>
+    private Vector3 ToCamera(Vector3 world)
+    {
+        var (x, depth, up) = Rotate(world - new Vector3(0, 0, 0.9f));
+        return new Vector3(x, up, depth + _distance);
+    }
+
+    private Point Project(Vector3 camera)
+    {
+        var scale = Math.Min(Bounds.Width, Bounds.Height) * 1.6 / Math.Max(Near, camera.Z);
+        return new Point(Bounds.Width / 2 + camera.X * scale, Bounds.Height / 2 - camera.Y * scale);
+    }
+
+    private void Line(DrawingContext context, IPen pen, Vector3 from, Vector3 to)
+    {
+        Vector3 a = ToCamera(from), b = ToCamera(to);
+        if (a.Z < Near && b.Z < Near) return;
+        if (a.Z < Near) a = Vector3.Lerp(a, b, (Near - a.Z) / (b.Z - a.Z));
+        if (b.Z < Near) b = Vector3.Lerp(b, a, (Near - b.Z) / (a.Z - b.Z));
+        context.DrawLine(pen, Project(a), Project(b));
+    }
+
+    protected override void OnPointerPressed(PointerPressedEventArgs e)
+    {
+        base.OnPointerPressed(e);
+        Focus();
+        var properties = e.GetCurrentPoint(this).Properties;
+        if (!properties.IsLeftButtonPressed && !properties.IsMiddleButtonPressed) return;
+        _last = _pressed = e.GetPosition(this);
+        _dragging = true;
+        e.Pointer.Capture(this);
+    }
+
+    protected override void OnPointerMoved(PointerEventArgs e)
+    {
+        base.OnPointerMoved(e);
+        if (!_dragging) return;
+        var now = e.GetPosition(this);
+        _yaw -= (float)(now.X - _last.X) * 0.5f;
+        _pitch = Math.Clamp(_pitch + (float)(now.Y - _last.Y) * 0.4f, -85, 85);
+        _last = now;
+        InvalidateVisual();
+    }
+
+    protected override void OnPointerReleased(PointerReleasedEventArgs e)
+    {
+        base.OnPointerReleased(e);
+        if (!_dragging) return;
+        _dragging = false;
+        e.Pointer.Capture(null);
+
+        var at = e.GetPosition(this);
+        if (Distance(at, _pressed) > 4 || _joints.Length == 0) return;
+        var nearest = Enumerable.Range(0, _joints.Length).MinBy(i => Distance(_joints[i], at));
+        if (Distance(_joints[nearest], at) < 14) _state?.Select(nearest);
+    }
+
+    protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
+    {
+        base.OnPointerWheelChanged(e);
+        _distance = Math.Clamp(_distance - (float)e.Delta.Y * 0.35f, 1.5f, 12);
+        InvalidateVisual();
+        e.Handled = true;
+    }
+
+    private static double Distance(Point a, Point b) => Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y));
+}

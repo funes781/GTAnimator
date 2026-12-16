@@ -1,0 +1,79 @@
+using System.Numerics;
+
+namespace GTAnimator.Core;
+
+/// <summary>Animacja: dla każdej kości klucze obrotu i (opcjonalnie) pozycji względem rodzica.</summary>
+public sealed class AnimationClip(string name, int frameCount, int framesPerSecond)
+{
+    private readonly Dictionary<int, SortedList<int, Quaternion>> _rotations = new();
+    private readonly Dictionary<int, SortedList<int, Vector3>> _positions = new();
+
+    public string Name { get; } = name;
+    public int FrameCount { get; } = frameCount;
+    public int FramesPerSecond { get; } = framesPerSecond;
+
+    public IEnumerable<int> AnimatedBones => _rotations.Keys.Union(_positions.Keys).Order();
+
+    public IList<int> KeyFrames(int bone) =>
+        _rotations.TryGetValue(bone, out var rotations) ? rotations.Keys
+        : _positions.TryGetValue(bone, out var positions) ? positions.Keys
+        : [];
+
+    /// <summary>Kopia klipu z kośćmi przenumerowanymi na inny szkielet; kości bez odpowiednika odpadają.</summary>
+    public AnimationClip Remap(Skeleton from, Skeleton to)
+    {
+        var byTag = new Dictionary<ushort, int>();
+        for (var i = 0; i < to.Bones.Count; i++) byTag[to.Bones[i].Tag] = i;
+
+        var result = new AnimationClip(Name, FrameCount, FramesPerSecond);
+        foreach (var (bone, track) in _rotations)
+            if (byTag.TryGetValue(from.Bones[bone].Tag, out var target)) result._rotations[target] = track;
+        foreach (var (bone, track) in _positions)
+            if (byTag.TryGetValue(from.Bones[bone].Tag, out var target)) result._positions[target] = track;
+        return result;
+    }
+
+    public bool HasKey(int bone, int frame) =>
+        _rotations.TryGetValue(bone, out var track) && track.ContainsKey(frame);
+
+    public void SetRotation(int bone, int frame, Quaternion rotation) => Set(_rotations, bone, frame, rotation);
+
+    public void SetPosition(int bone, int frame, Vector3 position) => Set(_positions, bone, frame, position);
+
+    public void RemoveKey(int bone, int frame)
+    {
+        if (_rotations.TryGetValue(bone, out var track) && track.Remove(frame) && track.Count == 0)
+            _rotations.Remove(bone);
+    }
+
+    /// <summary>Null, gdy kość nie ma kluczy obrotu (obowiązuje poza spoczynkowa).</summary>
+    public Quaternion? Rotation(int bone, float frame) =>
+        _rotations.TryGetValue(bone, out var track) ? Sample(track, frame, Quaternion.Slerp) : null;
+
+    public Vector3? Position(int bone, float frame) =>
+        _positions.TryGetValue(bone, out var track) ? Sample(track, frame, Vector3.Lerp) : null;
+
+    private void Set<T>(Dictionary<int, SortedList<int, T>> tracks, int bone, int frame, T value)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(frame);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(frame, FrameCount);
+        if (!tracks.TryGetValue(bone, out var track)) tracks[bone] = track = new SortedList<int, T>();
+        track[frame] = value;
+    }
+
+    private static T Sample<T>(SortedList<int, T> track, float frame, Func<T, T, float, T> blend)
+    {
+        var keys = track.Keys;
+        if (frame <= keys[0]) return track.Values[0];
+        if (frame >= keys[^1]) return track.Values[^1];
+
+        int low = 0, high = keys.Count - 1;
+        while (high - low > 1)
+        {
+            var middle = (low + high) / 2;
+            if (keys[middle] <= frame) low = middle;
+            else high = middle;
+        }
+        return blend(track.Values[low], track.Values[high], (frame - keys[low]) / (keys[high] - keys[low]));
+    }
+}
