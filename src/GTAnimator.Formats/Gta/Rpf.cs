@@ -3,12 +3,12 @@ using System.Text;
 
 namespace GTAnimator.Formats.Gta;
 
-/// <summary>Plik zasobu (ycd, yft, ...) leżący w którymś archiwum .rpf na dysku.</summary>
+/// <summary>A resource file (ycd, yft, ...) lying in one of the .rpf archives on disk.</summary>
 internal sealed record RpfResource(string Archive, long Offset, uint Size, string Name, string Folder, uint SystemFlags)
 {
     public Resource Open() => new(Read(), Resource.PagesSize(SystemFlags));
 
-    /// <summary>Zwraca rozpakowaną sekcję zasobu (bez 16-bajtowego nagłówka).</summary>
+    /// <summary>Returns the unpacked resource section (without the 16 byte header).</summary>
     public byte[] Read()
     {
         using var file = File.OpenRead(Archive);
@@ -19,7 +19,7 @@ internal sealed record RpfResource(string Archive, long Offset, uint Size, strin
     }
 }
 
-/// <summary>Spis treści archiwów RPF7, razem z archiwami zagnieżdżonymi.</summary>
+/// <summary>Table of contents of RPF7 archives, including nested ones.</summary>
 internal static class Rpf
 {
     private const uint Magic = 0x52504637, Open = 0x4E45504F, Aes = 0x0FFFFFF9, Directory = 0x7FFFFF00;
@@ -61,7 +61,7 @@ internal static class Rpf
         }
 
         var nested = new List<(long Start, long Size, string Name, string Folder)>();
-        // Katalogi stoją w spisie przed swoją zawartością, więc ścieżki da się złożyć w jednym przebiegu.
+        // Directories precede their contents in the table, so paths can be built in one pass.
         var folders = new string[count];
         Array.Fill(folders, folder);
         for (var i = 0; i < count; i++)
@@ -81,14 +81,14 @@ internal static class Rpf
             var fileSize = (uint)(e[2] | e[3] << 8 | e[4] << 16);
             var offset = start + 512L * ((e[5] | e[6] << 8 | e[7] << 16) & 0x7FFFFF);
 
-            if ((second & 0x80000000) == 0) // plik binarny; interesują nas tylko archiwa w archiwum
+            if ((second & 0x80000000) == 0) // binary file; only archives inside archives matter here
             {
                 if (entryName.EndsWith(".rpf", StringComparison.OrdinalIgnoreCase))
                     nested.Add((offset, fileSize != 0 ? fileSize : BitConverter.ToUInt32(e[8..]), entryName, folders[i] + "/" + entryName));
                 continue;
             }
 
-            if (fileSize == 0xFFFFFF) // duże pliki mają prawdziwy rozmiar zapisany we własnym nagłówku
+            if (fileSize == 0xFFFFFF) // large files have their real size stored in their own header
             {
                 reader.BaseStream.Position = offset;
                 var h = reader.ReadBytes(16);

@@ -3,7 +3,7 @@ using System.Xml.Linq;
 
 namespace GTAnimator.Formats.Gta;
 
-/// <summary>Czytnik .ycd.xml (format eksportu CodeWalkera).</summary>
+/// <summary>Reader of .ycd.xml (CodeWalker export format).</summary>
 internal static class YcdXmlReader
 {
     public static List<ClipData> Read(string path)

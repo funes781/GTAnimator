@@ -5,7 +5,7 @@ using GTAnimator.Core;
 
 namespace GTAnimator.App;
 
-/// <summary>Wybór folderów gier: przy pierwszym uruchomieniu i z menu Edycja.</summary>
+/// <summary>Game folder selection: on first run and from the Edit menu.</summary>
 public partial class SetupWindow : Window
 {
     private readonly TaskCompletionSource<bool> _result = new();
@@ -34,7 +34,7 @@ public partial class SetupWindow : Window
         Validate();
     }
 
-    /// <summary>True po zatwierdzeniu, false po zamknięciu okna. Przy pierwszym uruchomieniu okno zamyka wywołujący.</summary>
+    /// <summary>True after confirming, false after closing the window. On first run the caller closes the window.</summary>
     public Task<bool> Result => _result.Task;
 
     private async Task Browse(TextBox target, Game game)
@@ -47,11 +47,11 @@ public partial class SetupWindow : Window
     {
         var gta = Check(GtaPath, GtaStatus, Game.GtaV);
         var rdr = Check(RdrPath, RdrStatus, Game.Rdr2);
-        // Przynajmniej jedna gra i żadnej wpisanej błędnej ścieżki.
+        // At least one game and no invalid path entered.
         Confirm.IsEnabled = gta != false && rdr != false && (gta == true || rdr == true);
     }
 
-    /// <summary>Null dla pustego pola, inaczej czy folder zawiera grę.</summary>
+    /// <summary>Null for an empty field, otherwise whether the folder contains the game.</summary>
     private static bool? Check(TextBox box, TextBlock status, Game game)
     {
         if (string.IsNullOrWhiteSpace(box.Text))

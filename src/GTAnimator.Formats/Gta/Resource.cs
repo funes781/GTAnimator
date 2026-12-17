@@ -2,12 +2,12 @@ using System.Text;
 
 namespace GTAnimator.Formats.Gta;
 
-/// <summary>Dostęp do rozpakowanego zasobu RAGE. Wskaźniki mają postać 0x50000000 + przesunięcie.</summary>
+/// <summary>Access to an unpacked RAGE resource. Pointers have the form 0x50000000 + offset.</summary>
 internal readonly struct Resource(byte[] data, int systemSize)
 {
     public byte[] Data { get; } = data;
 
-    /// <summary>Plik .ycd zapisany luzem na dysku (nagłówek RSC7 + skompresowane dane).</summary>
+    /// <summary>A loose .ycd file on disk (RSC7 header + compressed data).</summary>
     public static Resource FromLooseFile(byte[] file)
     {
         if (file.Length <= 16 || BitConverter.ToUInt32(file) != 0x37435352)
@@ -20,16 +20,16 @@ internal readonly struct Resource(byte[] data, int systemSize)
     public uint U32(int at) => BitConverter.ToUInt32(Data, at);
     public float F32(int at) => BitConverter.ToSingle(Data, at);
 
-    /// <summary>Przesunięcie, na które wskazuje wskaźnik zapisany pod <paramref name="at"/>; 0 = brak.</summary>
+    /// <summary>The offset the pointer stored at <paramref name="at"/> points to; 0 = none.</summary>
     public int Pointer(int at)
     {
         var pointer = BitConverter.ToUInt64(Data, at);
         var offset = (int)(pointer & 0x0FFFFFFF);
-        // Segment "graficzny" (0x6...) leży w rozpakowanych danych zaraz za systemowym.
+        // The "graphics" segment (0x6...) lies in the unpacked data right after the system one.
         return (pointer & 0xF0000000) == 0x60000000 ? systemSize + offset : offset;
     }
 
-    /// <summary>Rozmiar sekcji zasobu zakodowany we flagach nagłówka RSC7.</summary>
+    /// <summary>Resource section size encoded in the RSC7 header flags.</summary>
     public static int PagesSize(uint f)
     {
         var pages = ((f >> 27) & 1) + (((f >> 26) & 1) << 1) + (((f >> 25) & 1) << 2) + (((f >> 24) & 1) << 3) +

@@ -6,7 +6,7 @@ using Avalonia.Media;
 
 namespace GTAnimator.App.Controls;
 
-/// <summary>Oś czasu: linijka klatek, ścieżki kluczy i przeciągany wskaźnik.</summary>
+/// <summary>Timeline: frame ruler, key tracks and a draggable playhead.</summary>
 public sealed class Timeline : Control
 {
     private const double Labels = 160, Ruler = 22, Row = 20, Edge = 20;
@@ -73,7 +73,7 @@ public sealed class Timeline : Control
 
             var brush = selected ? KeySelected : Key;
             var keys = _state.Clip.KeyFrames(bone);
-            // Gęste klucze (np. wczytana animacja) zlałyby się w plamę, więc sąsiednie rysujemy jako pasek.
+            // Dense keys (e.g. a loaded animation) would blur into a blob, so neighbouring ones are drawn as a bar.
             if (Span / last < 10)
             {
                 for (var k = 0; k < keys.Count; k++)

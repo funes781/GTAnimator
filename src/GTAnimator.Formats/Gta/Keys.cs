@@ -3,7 +3,7 @@ using System.Security.Cryptography;
 
 namespace GTAnimator.Formats.Gta;
 
-/// <summary>Klucze GTA V potrzebne do odczytu spisu treści .rpf. Wyprowadzane z pliku gry użytkownika.</summary>
+/// <summary>GTA V keys needed to read .rpf tables of contents. Derived from the user's game executable.</summary>
 internal sealed class Keys
 {
     private static readonly byte[] AesKeyHash = Convert.FromHexString("A0796128A775720AC204D9819F68C172E3952C6D");
@@ -76,7 +76,7 @@ internal sealed class Keys
         return result;
     }
 
-    /// <summary>Szyfr "NG"; klucz zależy od nazwy i rozmiaru pliku.</summary>
+    /// <summary>The "NG" cipher; the key depends on the file name and size.</summary>
     public byte[] DecryptNg(byte[] data, string name, uint length)
     {
         uint hash = 0;
@@ -96,7 +96,7 @@ internal sealed class Keys
             for (var round = 0; round < 17; round++)
             {
                 var table = _tables[round];
-                // Rundy 0, 1 i 16 biorą bajty po kolei, pozostałe w przeplocie.
+                // Rounds 0, 1 and 16 take the bytes in order, the others interleaved.
                 var order = round is 0 or 1 or 16 ? Straight : Mixed;
                 for (var w = 0; w < 4; w++)
                 {
@@ -114,7 +114,7 @@ internal sealed class Keys
         return result;
     }
 
-    /// <summary>Hash Jenkinsa używany przez RAGE.</summary>
+    /// <summary>Jenkins hash used by RAGE.</summary>
     private static uint Hash(byte[] data)
     {
         uint h = 0;

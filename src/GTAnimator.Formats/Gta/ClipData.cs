@@ -2,7 +2,7 @@ using System.Numerics;
 
 namespace GTAnimator.Formats.Gta;
 
-/// <summary>Słownik animacji niezależnie od tego, czy przyszedł z .ycd czy z XML.</summary>
+/// <summary>An animation dictionary, whether it came from .ycd or from XML.</summary>
 internal sealed record ClipData(string Name, IReadOnlyList<ClipPart> Parts);
 
 internal sealed record ClipPart(AnimationData Animation, float Start, float End);
@@ -13,7 +13,7 @@ internal sealed class AnimationData
     public required int FramesPerSequence { get; init; }
     public required float Duration { get; init; }
     public required (ushort Bone, byte Track)[] Tracks { get; init; }
-    public required Channel[][][] Sequences { get; init; } // [sekwencja][ścieżka][kanał]
+    public required Channel[][][] Sequences { get; init; } // [sequence][track][channel]
 
     public Vector4 Evaluate(int track, int frame)
     {
@@ -36,7 +36,7 @@ internal sealed class AnimationData
 
         if (missing >= 0)
         {
-            // Czwarta składowa kwaternionu nie jest zapisana; wynika z długości pozostałych.
+            // The fourth quaternion component is not stored; it follows from the length of the others.
             var rest = 1 - values[0] * values[0] - values[1] * values[1] - values[2] * values[2];
             for (var i = 3; i > missing; i--) values[i] = values[i - 1];
             values[missing] = MathF.Sqrt(Math.Max(0, rest));
@@ -45,7 +45,7 @@ internal sealed class AnimationData
     }
 }
 
-/// <summary>Jedna składowa: stała (1 wartość) albo wartość na klatkę, opcjonalnie przez tablicę indeksów.</summary>
+/// <summary>One component: constant (1 value) or a value per frame, optionally through an index table.</summary>
 internal readonly record struct Component(float[] Values, uint[]? Indices = null)
 {
     public float At(int frame)

@@ -3,7 +3,7 @@ using System.Xml.Linq;
 
 namespace GTAnimator.Formats.Gta;
 
-/// <summary>Drobne pomocniki do XML w formacie CodeWalkera.</summary>
+/// <summary>Small helpers for CodeWalker style XML.</summary>
 internal static class Xml
 {
     public static IEnumerable<XElement> Items(XElement parent, string name) =>
@@ -12,7 +12,7 @@ internal static class Xml
     public static float Attribute(XElement element, string name) =>
         float.Parse(element.Attribute(name)!.Value, CultureInfo.InvariantCulture);
 
-    /// <summary>Liczba z atrybutu value dziecka; 0, gdy dziecka nie ma.</summary>
+    /// <summary>The number in a child's value attribute; 0 when there is no such child.</summary>
     public static float Value(XElement parent, string name) =>
         parent.Element(name) is { } element ? Attribute(element, "value") : 0;
 

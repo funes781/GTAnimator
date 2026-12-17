@@ -2,7 +2,7 @@ using GTAnimator.Core;
 
 namespace GTAnimator.App;
 
-/// <summary>Wspólny stan edytora. Szkielet jest pusty, dopóki nie zostanie wczytana animacja.</summary>
+/// <summary>Shared editor state. The skeleton is empty until an animation is loaded.</summary>
 public sealed class EditorState
 {
     public Skeleton? Skeleton { get; private set; }

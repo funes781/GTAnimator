@@ -4,13 +4,13 @@ using GTAnimator.Core;
 
 namespace GTAnimator.Formats.Gta;
 
-/// <summary>Model z nazwą (np. "head_000_r") i jego siatki o najwyższej szczegółowości.</summary>
+/// <summary>A named model (e.g. "head_000_r") and its highest detail meshes.</summary>
 internal sealed record DrawableData(string Name, List<Mesh> Meshes);
 
-/// <summary>Czyta siatki z .ydd / .yft (binarnie i z XML). Numery kości tłumaczy przez fileToBone.</summary>
+/// <summary>Reads meshes from .ydd / .yft (binary and XML). Bone numbers are translated through fileToBone.</summary>
 internal static class Drawables
 {
-    /// <summary>Słownik modeli (.ydd).</summary>
+    /// <summary>Model dictionary (.ydd).</summary>
     public static List<DrawableData> Dictionary(Resource r, int[] fileToBone, Skeleton? ped = null)
     {
         var list = r.Pointer(0x30);
@@ -23,7 +23,7 @@ internal static class Drawables
         return result;
     }
 
-    /// <summary>Model wbudowany w .yft, jeśli jest.</summary>
+    /// <summary>The model embedded in a .yft, if any.</summary>
     public static List<DrawableData> Fragment(Resource r, int[] fileToBone)
     {
         var at = r.Pointer(0x30);
@@ -33,7 +33,7 @@ internal static class Drawables
     private static Dictionary<ushort, int>? Tags(Skeleton? ped) =>
         ped?.Bones.Select((bone, i) => (bone.Tag, i)).DistinctBy(x => x.Tag).ToDictionary(x => x.Tag, x => x.i);
 
-    /// <summary>Kość bez odpowiednika u peda zastępuje najbliższy przodek, który go ma.</summary>
+    /// <summary>A bone the ped does not have is replaced by the nearest ancestor it has.</summary>
     private static int[] Match(Bone[] own, Dictionary<ushort, int> tags, int[] fallback)
     {
         var result = new int[own.Length];
@@ -49,7 +49,7 @@ internal static class Drawables
     private static DrawableData Read(Resource r, int at, int[] fileToBone, Dictionary<ushort, int>? tags)
     {
         var meshes = new List<Mesh>();
-        // Części postaci graczy mają własne szkielety; numery kości odnoszą się wtedy do nich.
+        // Player character components have their own skeletons; bone numbers then refer to those.
         var own = r.Pointer(at + 0x18);
         if (own != 0 && tags is not null) fileToBone = Match(YftSkeleton.Bones(r, own), tags, fileToBone);
         var header = r.Pointer(at + 0x50);
@@ -88,7 +88,7 @@ internal static class Drawables
             return offset;
         }
 
-        // Składowe: 0 pozycja, 1 wagi, 2 numery kości, 3 normalna.
+        // Components: 0 position, 1 weights, 2 bone numbers, 3 normal.
         if (Type(0) != 6) return null;
         int weights = Type(1) == 0 ? -1 : Offset(1), bones = Type(2) == 0 ? -1 : Offset(2), normalType = Type(3);
         var normalAt = Offset(3);
@@ -125,7 +125,7 @@ internal static class Drawables
         return builder.Build(triangles);
     }
 
-    /// <summary>.ydd.xml (wiele modeli) albo .yft.xml (jeden).</summary>
+    /// <summary>.ydd.xml (many models) or .yft.xml (one).</summary>
     public static List<DrawableData> FromXml(XElement root, int[] fileToBone)
     {
         var drawables = root.Name.LocalName switch
@@ -156,7 +156,7 @@ internal static class Drawables
             .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Select(int.Parse).ToArray();
 
-        // Dane idą w kolejności z Layout; potrzebne są tylko cztery pierwsze rodzaje składowych.
+        // Data follows the Layout order; only the first four kinds of components are needed.
         int weights = -1, bones = -1, normal = -1, column = 0;
         foreach (var component in layout)
         {

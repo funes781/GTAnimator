@@ -5,8 +5,8 @@ using Avalonia;
 namespace GTAnimator.App;
 
 /// <summary>
-/// Teksty z plików locales/*.json. Trafiają do zasobów aplikacji, więc XAML używa {DynamicResource klucz}
-/// i zmiana języka działa od razu. Nowy język = nowy plik json.
+/// Texts from locales/*.json. They go into the application resources, so XAML uses {DynamicResource key}
+/// and a language change applies immediately. A new language = a new json file.
 /// </summary>
 public static class Loc
 {

@@ -7,8 +7,8 @@ using GTAnimator.Core;
 namespace GTAnimator.App.Controls;
 
 /// <summary>
-/// Programowy rasteryzator modelu postaci (bufor głębi, cieniowanie bez tekstur). Nie wymaga karty graficznej,
-/// liczy pasy obrazu równolegle.
+/// Software rasterizer for the character model (depth buffer, untextured shading). Needs no graphics card
+/// and renders horizontal bands of the image in parallel.
 /// </summary>
 public sealed class MeshRenderer
 {
@@ -19,9 +19,9 @@ public sealed class MeshRenderer
     private float[][] _light = [];
     private PedModel? _model;
 
-    /// <param name="bones">Przekształcenia od pozy spoczynkowej do bieżącej.</param>
-    /// <param name="camera">Świat → kamera: X w prawo, Y w górę, Z w głąb.</param>
-    /// <param name="focal">Długość ogniskowej w pikselach.</param>
+    /// <param name="bones">Transforms from the rest pose to the current one.</param>
+    /// <param name="camera">World → camera: X right, Y up, Z into the screen.</param>
+    /// <param name="focal">Focal length in pixels.</param>
     public WriteableBitmap Render(PedModel model, Matrix4x4[] bones, Matrix4x4 camera, PixelSize size, float focal)
     {
         if (_bitmap?.PixelSize != size)
@@ -45,11 +45,11 @@ public sealed class MeshRenderer
             for (var v = 0; v < _positions[i].Length; v++)
             {
                 var p = Vector3.Transform(_positions[i][v], camera);
-                // Trzecia składowa to 1/z: liniowa na ekranie, większa = bliżej. 0 oznacza wierzchołek za kamerą.
+                // The third component is 1/z: linear on screen, larger = closer. 0 marks a vertex behind the camera.
                 _screen[i][v] = p.Z < 0.1f ? default
                     : new Vector3(size.Width / 2f + p.X * focal / p.Z, size.Height / 2f - p.Y * focal / p.Z, 1 / p.Z);
 
-                // Światło zza obserwatora, lekko z góry; obie strony trójkąta świecą tak samo.
+                // Light from behind the viewer, slightly from above; both sides of a triangle are lit the same.
                 var n = Vector3.Normalize(Vector3.TransformNormal(_normals[i][v], camera));
                 var lambert = MathF.Abs(Vector3.Dot(n, Vector3.Normalize(new Vector3(-0.3f, 0.45f, -0.85f))));
                 _light[i][v] = float.IsFinite(lambert) ? 0.28f + 0.72f * lambert : 0.6f;

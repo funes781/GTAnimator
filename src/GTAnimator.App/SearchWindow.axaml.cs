@@ -3,7 +3,7 @@ using Avalonia.Input;
 
 namespace GTAnimator.App;
 
-/// <summary>Wyszukiwarka nazw (animacji albo pedów). Zwraca wybraną nazwę albo null.</summary>
+/// <summary>Name search (animations or peds). Returns the chosen name or null.</summary>
 public partial class SearchWindow : Window
 {
     private const int Limit = 500;
@@ -28,7 +28,7 @@ public partial class SearchWindow : Window
 
     private void Filter()
     {
-        // Wszystkie słowa muszą wystąpić w nazwie, w dowolnej kolejności.
+        // All words must occur in the name, in any order.
         var words = (Query.Text ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
         var matches = _names.Where(n => words.All(w => n.Contains(w, StringComparison.OrdinalIgnoreCase))).ToList();
         Results.ItemsSource = matches.Take(Limit).ToList();

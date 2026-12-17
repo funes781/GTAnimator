@@ -1,6 +1,6 @@
 namespace GTAnimator.Formats.Gta;
 
-/// <summary>Czytnik binarnego słownika animacji (.ycd).</summary>
+/// <summary>Reader of binary animation dictionaries (.ycd).</summary>
 internal static class YcdBinary
 {
     public static List<ClipData> Read(Resource r)
@@ -92,7 +92,7 @@ internal static class YcdBinary
             return value;
         }
 
-        // Kanały są pogrupowane według typu; dane klatek idą w tej samej kolejności.
+        // Channels are grouped by type; the per frame data follows the same order.
         for (var type = 0; type < 9; type++)
         {
             int count = BitConverter.ToUInt16(data, channelList + type * 2);
@@ -104,29 +104,29 @@ internal static class YcdBinary
                 Channel channel;
                 switch (type)
                 {
-                    case 0: // stały kwaternion
+                    case 0: // static quaternion
                     {
                         float x = Float(), y = Float(), z = Float();
                         channel = Channel.Quaternion(x, y, z);
                         break;
                     }
-                    case 1: // stały wektor
+                    case 1: // static vector
                     {
                         float x = Float(), y = Float(), z = Float();
                         channel = Channel.Constant(x, y, z);
                         break;
                     }
-                    case 2: // stała liczba
+                    case 2: // static number
                         channel = Channel.Constant(Float());
                         break;
-                    case 3: // surowe liczby
+                    case 3: // raw numbers
                     {
                         var values = new float[frames];
                         channel = Channel.Track(values);
                         perFrame.Add((32, (f, bits) => values[f] = BitConverter.UInt32BitsToSingle(bits)));
                         break;
                     }
-                    case 4: // skwantowane
+                    case 4: // quantized
                     {
                         var valueBits = Int();
                         float quantum = Float(), offset = Float();
@@ -135,7 +135,7 @@ internal static class YcdBinary
                         perFrame.Add((valueBits, (f, bits) => values[f] = bits * quantum + offset));
                         break;
                     }
-                    case 5: // skwantowane przez tablicę
+                    case 5: // quantized through a table
                     {
                         int frameBits = Int(), valueBits = Int(), ints = Int();
                         float quantum = Float(), offset = Float();
@@ -148,7 +148,7 @@ internal static class YcdBinary
                         perFrame.Add((frameBits, (f, bits) => indices[f] = bits));
                         break;
                     }
-                    case 6: // przyrostowe
+                    case 6: // incremental
                     {
                         var start = position;
                         var ints = Int();
@@ -158,7 +158,7 @@ internal static class YcdBinary
                         position = start + ints * 4;
                         break;
                     }
-                    default: // brakująca składowa kwaternionu; numer składowej siedzi w "index"
+                    default: // missing quaternion component; its number is in "index"
                         channel = new Channel([], index);
                         index = type == 7 ? 3 : 4;
                         break;
@@ -193,7 +193,7 @@ internal static class YcdBinary
         return (uint)((value >> (start % 8)) & ((1UL << length) - 1));
     }
 
-    /// <summary>Kanał kodowany różnicami drugiego rzędu, w blokach po chunkSize klatek.</summary>
+    /// <summary>A channel encoded as second order differences, in blocks of chunkSize frames.</summary>
     private static float[] Linear(byte[] data, int bit, int counts, int frames, int chunkSize, float quantum, float offset)
     {
         int offsetBits = counts & 0xFF, valueBits = (counts >> 8) & 0xFF, deltaBits = (counts >> 16) & 0xFF;

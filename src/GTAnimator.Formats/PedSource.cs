@@ -4,15 +4,15 @@ using GTAnimator.Formats.Gta;
 
 namespace GTAnimator.Formats;
 
-/// <summary>Składa model peda ze szkieletu i plików z siatkami.</summary>
+/// <summary>Builds a ped model from a skeleton and mesh files.</summary>
 public static class PedSource
 {
-    // Części ubierane domyślnie; maski, naklejki i kamizelki pomijamy.
+    // Components worn by default; masks, decals and vests are skipped.
     private static readonly string[] Parts = ["head", "hair", "uppr", "lowr", "feet", "hand", "jbib"];
 
     /// <summary>
-    /// Model z plików użytkownika (.ydd, .yft i ich .xml). Szkielet bierze z .yft; bez niego wywołuje
-    /// <paramref name="fallback"/>.
+    /// A model from the user's files (.ydd, .yft and their .xml). The skeleton comes from the .yft; without it,
+    /// <paramref name="fallback"/> is called.
     /// </summary>
     public static PedModel FromFiles(IReadOnlyList<string> paths, Func<Skeleton> fallback)
     {
@@ -55,14 +55,14 @@ public static class PedSource
         return Build(name, skeleton, drawables);
     }
 
-    /// <summary>Z każdej części ciała bierze pierwszy wariant.</summary>
+    /// <summary>Takes the first variant of every body part.</summary>
     internal static PedModel Build(string name, Skeleton skeleton, List<DrawableData> drawables)
     {
         var chosen = drawables.Where(d => d.Meshes.Count > 0 && Parts.Contains(d.Name.Split('_')[0]))
             .GroupBy(d => d.Name.Split('_')[0])
             .Select(g => g.OrderBy(d => d.Name, StringComparer.Ordinal).First())
             .ToList();
-        if (chosen.Count == 0) chosen = drawables; // nietypowe nazwy: pokazujemy wszystko
+        if (chosen.Count == 0) chosen = drawables; // unusual names: show everything
 
         var meshes = chosen.SelectMany(d => d.Meshes).ToList();
         if (meshes.Count == 0) throw new InvalidDataException($"{name}: no mesh found (.ydd is needed).");

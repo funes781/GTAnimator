@@ -18,7 +18,7 @@ public partial class App : Application
 
             async void OnSplashOpened(object? sender, EventArgs e)
             {
-                splash.Opened -= OnSplashOpened; // ponowne Show() po wyborze gier nie może startować od nowa
+                splash.Opened -= OnSplashOpened; // Show() after picking the games must not start the loading again
                 await StartAsync(desktop, splash);
             }
         }
@@ -27,8 +27,8 @@ public partial class App : Application
 
     private static async Task StartAsync(IClassicDesktopStyleApplicationLifetime desktop, SplashWindow splash)
     {
-        // Ładowania jest na razie mało, więc pauzy trzymają ekran startowy na tyle długo, żeby dało się go zobaczyć.
-        // Nowe kroki (np. indeks plików gry) dokłada się tutaj.
+        // There is little to load so far, so the pauses keep the splash screen visible long enough to be seen.
+        // New steps (e.g. indexing game files) go here.
         Settings.Load();
         Loc.LoadSaved();
         await splash.Step(35, "splash.settings");

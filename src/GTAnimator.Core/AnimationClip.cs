@@ -2,7 +2,7 @@ using System.Numerics;
 
 namespace GTAnimator.Core;
 
-/// <summary>Animacja: dla każdej kości klucze obrotu i (opcjonalnie) pozycji względem rodzica.</summary>
+/// <summary>Animation: per bone, rotation keys and (optionally) position keys relative to the parent.</summary>
 public sealed class AnimationClip(string name, int frameCount, int framesPerSecond)
 {
     private readonly Dictionary<int, SortedList<int, Quaternion>> _rotations = new();
@@ -19,7 +19,7 @@ public sealed class AnimationClip(string name, int frameCount, int framesPerSeco
         : _positions.TryGetValue(bone, out var positions) ? positions.Keys
         : [];
 
-    /// <summary>Kopia klipu z kośćmi przenumerowanymi na inny szkielet; kości bez odpowiednika odpadają.</summary>
+    /// <summary>A copy of the clip with bones renumbered for another skeleton; bones without a match are dropped.</summary>
     public AnimationClip Remap(Skeleton from, Skeleton to)
     {
         var byTag = new Dictionary<ushort, int>();
@@ -46,7 +46,7 @@ public sealed class AnimationClip(string name, int frameCount, int framesPerSeco
             _rotations.Remove(bone);
     }
 
-    /// <summary>Null, gdy kość nie ma kluczy obrotu (obowiązuje poza spoczynkowa).</summary>
+    /// <summary>Null when the bone has no rotation keys (the rest pose applies).</summary>
     public Quaternion? Rotation(int bone, float frame) =>
         _rotations.TryGetValue(bone, out var track) ? Sample(track, frame, Quaternion.Slerp) : null;
 

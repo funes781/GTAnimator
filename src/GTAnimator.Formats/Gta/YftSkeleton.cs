@@ -4,7 +4,7 @@ using GTAnimator.Core;
 
 namespace GTAnimator.Formats.Gta;
 
-/// <summary>Szkielet z modelu (.yft albo .yft.xml). FileToBone tłumaczy numery kości z pliku na numery w szkielecie.</summary>
+/// <summary>Skeleton from a model (.yft or .yft.xml). FileToBone maps bone numbers in the file to numbers in the skeleton.</summary>
 internal static class YftSkeleton
 {
     public static (Skeleton Skeleton, int[] FileToBone) Read(Resource r)
@@ -15,7 +15,7 @@ internal static class YftSkeleton
         return Order(Bones(r, skeleton));
     }
 
-    /// <summary>Kości w kolejności z pliku; Parent to też numer z pliku.</summary>
+    /// <summary>Bones in file order; Parent is also a number from the file.</summary>
     public static Bone[] Bones(Resource r, int skeleton)
     {
         var bones = r.Pointer(skeleton + 0x20);
@@ -45,7 +45,7 @@ internal static class YftSkeleton
         }).ToArray());
     }
 
-    /// <summary>Rodzic musi trafić na listę przed dzieckiem, a w pliku bywa odwrotnie.</summary>
+    /// <summary>A parent must be listed before its child, and in the file it is sometimes the other way round.</summary>
     private static (Skeleton, int[]) Order(Bone[] source)
     {
         var result = new List<Bone>(source.Length);

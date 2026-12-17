@@ -8,7 +8,7 @@ using GTAnimator.Core;
 
 namespace GTAnimator.App.Controls;
 
-/// <summary>Widok 3D: siatka, osie, szkielet. Lewy/środkowy przycisk: obrót, kółko: zoom, klik: wybór stawu.</summary>
+/// <summary>3D view: grid, axes, skeleton. Left/middle button: orbit, wheel: zoom, click: select a joint.</summary>
 public sealed class Viewport : Control
 {
     private const float Near = 0.1f;
@@ -94,7 +94,7 @@ public sealed class Viewport : Control
         var model = _state.Model;
         if (_grounded != (object?)model && model is not null || model is null && _grounded != skeleton)
         {
-            // Korzeń postaci GTA jest w biodrach, więc całość trzeba podnieść, żeby stopy stały na siatce.
+            // A GTA character's root is at the hips, so everything is lifted to make the feet stand on the grid.
             _grounded = (object?)model ?? skeleton;
             _bind = skeleton.World();
             _lift = -(model?.Meshes.SelectMany(m => m.Positions).Min(p => p.Z) ?? _bind.Min(m => m.Translation.Z));
@@ -124,7 +124,7 @@ public sealed class Viewport : Control
         if (_showBones) DrawBones(context, skeleton, model is not null);
     }
 
-    /// <summary>To samo przekształcenie co ToCamera, jako macierz dla rasteryzatora.</summary>
+    /// <summary>The same transform as ToCamera, as a matrix for the rasterizer.</summary>
     private Matrix4x4 Camera()
     {
         var origin = ToCamera(new Vector3(0, 0, _lift));
@@ -133,7 +133,7 @@ public sealed class Viewport : Control
         return new Matrix4x4(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, origin.X, origin.Y, origin.Z, 1);
     }
 
-    /// <summary>Na tle modelu kości są cieńsze, żeby go nie zasłaniać.</summary>
+    /// <summary>Bones are thinner over a model so they do not hide it.</summary>
     private void DrawBones(DrawingContext context, Skeleton skeleton, bool thin)
     {
         var radius = thin ? 2 : 4;
@@ -149,7 +149,7 @@ public sealed class Viewport : Control
                 radius, radius);
     }
 
-    /// <summary>Wskaźnik orientacji osi w prawym górnym rogu.</summary>
+    /// <summary>Axis orientation indicator in the top right corner.</summary>
     private void DrawGizmo(DrawingContext context)
     {
         var center = new Point(Bounds.Width - 42, 42);
@@ -177,7 +177,7 @@ public sealed class Viewport : Control
         return (x, y * cosPitch - p.Z * sinPitch, y * sinPitch + p.Z * cosPitch);
     }
 
-    /// <summary>Współrzędne kamery: X w prawo, Y w górę, Z w głąb.</summary>
+    /// <summary>Camera coordinates: X right, Y up, Z into the screen.</summary>
     private Vector3 ToCamera(Vector3 world)
     {
         var (x, depth, up) = Rotate(world - new Vector3(0, 0, 0.9f));

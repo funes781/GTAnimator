@@ -2,7 +2,7 @@ using System.Numerics;
 
 namespace GTAnimator.Core;
 
-/// <summary>Kąty XYZ w stopniach (do pól edycji) &lt;-&gt; kwaternion.</summary>
+/// <summary>XYZ angles in degrees (for edit fields) &lt;-&gt; quaternion.</summary>
 public static class Angles
 {
     public static Quaternion ToQuaternion(Vector3 degrees)

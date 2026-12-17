@@ -3,7 +3,7 @@ using GTAnimator.Formats.Gta;
 
 namespace GTAnimator.Formats;
 
-/// <summary>Archiwa GTA V: spis słowników animacji i szkielet postaci.</summary>
+/// <summary>GTA V archives: the animation dictionary index and the character skeleton.</summary>
 public sealed class GameArchive
 {
     private static readonly string[] PedModels = ["mp_m_freemode_01.yft", "player_zero.yft"];
@@ -26,13 +26,13 @@ public sealed class GameArchive
 
     public string Folder { get; }
 
-    /// <summary>Nazwy modeli postaci, które da się wczytać.</summary>
+    /// <summary>Names of the character models that can be loaded.</summary>
     public IReadOnlyList<string> PedNames { get; }
 
-    /// <summary>Nazwy słowników animacji bez rozszerzenia .ycd.</summary>
+    /// <summary>Animation dictionary names without the .ycd extension.</summary>
     public IReadOnlyList<string> AnimationNames { get; }
 
-    /// <summary>Czyta spis wszystkich .rpf. Trwa kilka–kilkanaście sekund; wołać poza wątkiem interfejsu.</summary>
+    /// <summary>Reads the index of every .rpf. Takes a few to a dozen seconds; call off the UI thread.</summary>
     public static GameArchive Scan(string folder)
     {
         var exe = Path.Combine(folder, "GTA5.exe");
@@ -41,9 +41,9 @@ public sealed class GameArchive
 
         var animations = new Dictionary<string, RpfResource>(StringComparer.OrdinalIgnoreCase);
         var models = new List<RpfResource>();
-        // Pliki z katalogów pedów: ścieżka -> zasób (późniejsze nadpisują wcześniejsze).
+        // Files from ped directories: path -> resource (later ones override earlier ones).
         var files = new Dictionary<string, RpfResource>(StringComparer.OrdinalIgnoreCase);
-        // Archiwa z update\ nadpisują bazowe, więc idą na końcu. Folder mods\ pomijamy.
+        // Archives in update\ override the base ones, so they come last. The mods\ folder is skipped.
         var archives = Directory.EnumerateFiles(folder, "*.rpf", SearchOption.AllDirectories)
             .Select(path => (path, relative: Path.GetRelativePath(folder, path)))
             .Where(a => !a.relative.StartsWith("mods", StringComparison.OrdinalIgnoreCase))
@@ -69,7 +69,7 @@ public sealed class GameArchive
             }
             catch (Exception e) when (e is IOException or InvalidDataException or ArgumentException or OverflowException)
             {
-                // Uszkodzone albo cudze archiwum nie może zablokować reszty.
+                // A damaged or foreign archive must not block the rest.
             }
         }
 
@@ -77,7 +77,7 @@ public sealed class GameArchive
         return new GameArchive(folder, animations, models, FindPeds(files.Values));
     }
 
-    /// <summary>Ped to .yft, obok którego leży .ydd o tej samej nazwie albo katalog z częściami.</summary>
+    /// <summary>A ped is a .yft next to a .ydd of the same name or a directory of components.</summary>
     private static Dictionary<string, (RpfResource, List<RpfResource>)> FindPeds(IEnumerable<RpfResource> files)
     {
         var all = files.ToList();
@@ -101,7 +101,7 @@ public sealed class GameArchive
     {
         var (yft, meshes) = _peds[name];
         var (skeleton, map) = YftSkeleton.Read(yft.Open());
-        // Peds "streamowani" mają osobny plik na każdy wariant części; czytamy tylko pierwsze.
+        // "Streamed" peds have a separate file for every component variant; only the first ones are read.
         var files = meshes.Count == 1 ? meshes : meshes
             .GroupBy(f => f.Name.Split('_')[0], StringComparer.OrdinalIgnoreCase)
             .Select(g => g.OrderBy(f => f.Name, StringComparer.OrdinalIgnoreCase).First());
@@ -109,7 +109,7 @@ public sealed class GameArchive
         foreach (var file in files)
         {
             var found = Drawables.Dictionary(file.Open(), map, skeleton);
-            // W plikach pojedynczych części nazwa modelu bywa pusta, wtedy mówi ją nazwa pliku.
+            // In single component files the model name is sometimes empty; the file name gives it then.
             drawables.AddRange(found.Select(d => d.Name.Length > 0 ? d : d with { Name = file.Name[..^4].ToLowerInvariant() }));
         }
         return PedSource.Build(name, skeleton, drawables);

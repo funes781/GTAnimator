@@ -2,15 +2,15 @@ using System.Numerics;
 
 namespace GTAnimator.Core;
 
-/// <summary>Kość: Offset i Rotation to poza spoczynkowa względem rodzica (oś Z w górę). Tag łączy ją z animacją.</summary>
+/// <summary>Bone: Offset and Rotation are the rest pose relative to the parent (Z axis up). Tag links it to animations.</summary>
 public sealed record Bone(string Name, ushort Tag, int Parent, Vector3 Offset, Quaternion Rotation);
 
 public sealed class Skeleton(IReadOnlyList<Bone> bones)
 {
-    /// <summary>Kości w kolejności: rodzic zawsze przed dzieckiem.</summary>
+    /// <summary>Bones in order: a parent always comes before its child.</summary>
     public IReadOnlyList<Bone> Bones { get; } = bones;
 
-    /// <summary>Przekształcenia kości do przestrzeni świata dla danej klatki; bez klipu to poza spoczynkowa.</summary>
+    /// <summary>World space bone transforms for a frame; without a clip this is the rest pose.</summary>
     public Matrix4x4[] World(AnimationClip? clip = null, float frame = 0)
     {
         var world = new Matrix4x4[Bones.Count];
@@ -24,6 +24,6 @@ public sealed class Skeleton(IReadOnlyList<Bone> bones)
         return world;
     }
 
-    /// <summary>Pozycje stawów w przestrzeni świata dla danej klatki.</summary>
+    /// <summary>World space joint positions for a frame.</summary>
     public Vector3[] Pose(AnimationClip clip, float frame) => World(clip, frame).Select(m => m.Translation).ToArray();
 }

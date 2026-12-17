@@ -2,10 +2,10 @@ using System.Numerics;
 
 namespace GTAnimator.Core;
 
-/// <summary>Fragment siatki w pozie spoczynkowej. Na wierzchołek przypadają 4 kości i 4 wagi.</summary>
+/// <summary>A mesh part in the rest pose. Each vertex has 4 bones and 4 weights.</summary>
 public sealed record Mesh(Vector3[] Positions, Vector3[] Normals, int[] Bones, float[] Weights, ushort[] Triangles)
 {
-    /// <summary>Przesuwa wierzchołki za kośćmi. <paramref name="bones"/> to przekształcenia od pozy spoczynkowej.</summary>
+    /// <summary>Moves the vertices with the bones. <paramref name="bones"/> are transforms from the rest pose.</summary>
     public void Skin(Matrix4x4[] bones, Vector3[] positions, Vector3[] normals)
     {
         for (var v = 0; v < Positions.Length; v++)

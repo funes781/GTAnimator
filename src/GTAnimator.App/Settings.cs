@@ -3,7 +3,7 @@ using GTAnimator.Core;
 
 namespace GTAnimator.App;
 
-/// <summary>Ustawienia użytkownika w %APPDATA%\GTAnimator\settings.json.</summary>
+/// <summary>User settings in %APPDATA%\GTAnimator\settings.json.</summary>
 public sealed class Settings
 {
     private static readonly string FilePath = Path.Combine(
@@ -15,7 +15,7 @@ public sealed class Settings
     public string? GtaVPath { get; set; }
     public string? Rdr2Path { get; set; }
 
-    /// <summary>Czy jest choć jedna ścieżka i każda zapisana wskazuje na zainstalowaną grę.</summary>
+    /// <summary>Whether there is at least one path and every saved one points to an installed game.</summary>
     public bool HasValidPaths()
     {
         (Game Game, string? Path)[] saved = [(Game.GtaV, GtaVPath), (Game.Rdr2, Rdr2Path)];
@@ -32,7 +32,7 @@ public sealed class Settings
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
         {
-            // Uszkodzony plik traktujemy jak pierwsze uruchomienie.
+            // A damaged file is treated like a first run.
             Current = new();
         }
     }
@@ -46,7 +46,7 @@ public sealed class Settings
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            // Brak zapisu nie może wywracać programu; ustawienia obowiązują do zamknięcia.
+            // A failed save must not crash the program; the settings last until it is closed.
         }
     }
 }

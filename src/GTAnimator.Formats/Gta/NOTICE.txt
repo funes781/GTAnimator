@@ -1,6 +1,6 @@
-Kod w tym folderze to przepisane na potrzeby GTAnimatora fragmenty formatów znanych z CodeWalkera
-(https://github.com/dexyfex/CodeWalker, Copyright (c) dexyfex) oraz plik magic.dat z tego projektu.
-Części dotyczące szyfrowania i RPF pochodzą od:
+The code in this folder consists of parts of file formats known from CodeWalker, rewritten for GTAnimator
+(https://github.com/dexyfex/CodeWalker, Copyright (c) dexyfex), plus the magic.dat file from that project.
+The encryption and RPF parts originate from:
 
 Copyright(c) 2015 Neodymium
 

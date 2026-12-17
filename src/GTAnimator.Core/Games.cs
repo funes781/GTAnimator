@@ -3,7 +3,7 @@ using Microsoft.Win32;
 
 namespace GTAnimator.Core;
 
-/// <summary>Obsługiwana gra: po czym poznać jej folder i gdzie zwykle leży.</summary>
+/// <summary>A supported game: how to recognise its folder and where it usually is.</summary>
 public sealed record Game(string Name, string FolderName, string RegistryName, string[] Executables)
 {
     public static readonly Game GtaV = new("Grand Theft Auto V", "Grand Theft Auto V",
@@ -15,7 +15,7 @@ public sealed record Game(string Name, string FolderName, string RegistryName, s
     public bool IsInstalledIn(string? folder) =>
         !string.IsNullOrWhiteSpace(folder) && Executables.Any(exe => File.Exists(Path.Combine(folder, exe)));
 
-    /// <summary>Szuka gry w rejestrze Rockstara i w bibliotekach Steam. Null, gdy nie znaleziono.</summary>
+    /// <summary>Looks for the game in the Rockstar registry keys and Steam libraries. Null when not found.</summary>
     public string? Detect() => Candidates().FirstOrDefault(IsInstalledIn);
 
     private IEnumerable<string> Candidates()

@@ -4,7 +4,7 @@ using GTAnimator.Formats.Gta;
 
 namespace GTAnimator.Formats;
 
-/// <summary>Słownik animacji (.ycd lub .ycd.xml): lista klipów i ich wczytywanie na dany szkielet.</summary>
+/// <summary>Animation dictionary (.ycd or .ycd.xml): the clip list and loading clips onto a given skeleton.</summary>
 public sealed class AnimationFile
 {
     private const byte PositionTrack = 0, RotationTrack = 1;
@@ -33,7 +33,7 @@ public sealed class AnimationFile
     internal static AnimationFile FromResource(string name, Resource resource) =>
         new(name, YcdBinary.Read(resource));
 
-    /// <summary>"pack:/nazwa.clip" -> "nazwa".</summary>
+    /// <summary>"pack:/name.clip" -> "name".</summary>
     private static string ShortName(string name)
     {
         name = name[(name.Replace('\\', '/').LastIndexOf('/') + 1)..];
@@ -41,10 +41,10 @@ public sealed class AnimationFile
         return dot > 0 ? name[..dot] : name;
     }
 
-    /// <summary>Próbkuje klip klatka po klatce; każda klatka staje się kluczem.</summary>
+    /// <summary>Samples the clip frame by frame; every frame becomes a key.</summary>
     public AnimationClip Load(string clipName, Skeleton skeleton)
     {
-        // Jedna klatka to poprawna "animacja": statyczna poza.
+        // A single frame is a valid "animation": a static pose.
         var parts = _clips[clipName].Parts.Where(p => p.Animation.Frames > 0).ToList();
         if (parts.Count == 0) throw new InvalidDataException($"{clipName}: the clip has no frames.");
 

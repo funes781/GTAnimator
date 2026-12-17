@@ -119,7 +119,7 @@ public partial class MainWindow : Window
         var paths = picked.Select(f => f.TryGetLocalPath()).OfType<string>().ToList();
         if (paths.Count == 0) return;
 
-        // Bez .yft potrzebny jest szkielet z gry.
+        // Without a .yft the skeleton from the game is needed.
         GameArchive? game = null;
         if (!paths.Any(p => p.Contains(".yft", StringComparison.OrdinalIgnoreCase)) &&
             !await Run("busy.game", async () => game = await GameLibrary.GtaV())) return;
@@ -128,7 +128,7 @@ public partial class MainWindow : Window
 
     private Task LoadPed(Func<PedModel> load) => Run("busy.ped", async () => UsePed(await Task.Run(load)));
 
-    /// <summary>Podmienia model; wczytana animacja i poprawki przechodzą na jego szkielet.</summary>
+    /// <summary>Swaps the model; the loaded animation and edits move to its skeleton.</summary>
     private void UsePed(PedModel? model)
     {
         var skeleton = model?.Skeleton ?? _state.Skeleton;
@@ -162,13 +162,13 @@ public partial class MainWindow : Window
         View.Focus();
     }
 
-    /// <summary>Plik nie zawiera szkieletu, więc bierzemy go z modelu postaci w grze.</summary>
+    /// <summary>The file contains no skeleton, so it is taken from the character model in the game.</summary>
     private Task LoadAnimation(Func<GameArchive, AnimationFile> open) => Run("busy.animation", async () =>
     {
         var game = await GameLibrary.GtaV();
         var current = _model?.Skeleton;
         var (file, ped) = await Task.Run(() => (open(game), current ?? game.PedSkeleton()));
-        // Pierwszy klip, który rusza kośćmi (słowniki bywają pomieszane z mimiką).
+        // The first clip that moves bones (dictionaries are sometimes mixed with facial clips).
         var (name, clip) = await Task.Run(() =>
         {
             foreach (var candidate in file.Clips)
@@ -199,12 +199,12 @@ public partial class MainWindow : Window
     {
         if (_timer.IsEnabled) TogglePlay();
         _state.Load(_ped!, clip, _model);
-        // Po wczytaniu postać od razu gra animację.
+        // The character plays the animation as soon as it is loaded.
         if (_model is not null && clip.AnimatedBones.Any()) TogglePlay();
         BuildTree();
     }
 
-    /// <summary>Wykonuje długą operację z paskiem postępu; błąd pokazuje w okienku.</summary>
+    /// <summary>Runs a long operation with a progress bar; shows an error in a dialog.</summary>
     private async Task<bool> Run(string textKey, Func<Task> action)
     {
         _busy = true;
@@ -357,7 +357,7 @@ public partial class MainWindow : Window
 
     private void OnShortcut(object? sender, KeyEventArgs e)
     {
-        // Pola tekstowe i otwarte menu dostają swoje klawisze same.
+        // Text fields and open menus handle their own keys.
         if (e.Source is TextBox or ComboBox or ComboBoxItem || MainMenu.IsOpen) return;
         if (e.KeyModifiers == KeyModifiers.Control && e.Key == Key.P)
         {
@@ -380,7 +380,7 @@ public partial class MainWindow : Window
             case Key.Home: View.ResetCamera(); break;
             case Key.K: InsertKey(); break;
             case Key.Delete: DeleteKey(); break;
-            // Góra/dół służą tylko do chodzenia po drzewie kości; poza nim nie mogą przenosić fokusu na menu.
+            // Up/down only walk the bone tree; outside it they must not move focus to the menu.
             case Key.Up or Key.Down when e.Source is not TreeViewItem: break;
             case Key.F11: ToggleFullScreen(); break;
             default: return;
