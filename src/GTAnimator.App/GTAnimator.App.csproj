@@ -18,6 +18,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\GTAnimator.Core\GTAnimator.Core.csproj" />
+    <ProjectReference Include="..\GTAnimator.Automation\GTAnimator.Automation.csproj" />
     <ProjectReference Include="..\GTAnimator.Formats\GTAnimator.Formats.csproj" />
     <None Include="..\..\locales\*.json" Link="locales\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <AvaloniaResource Include="..\..\assets\icon.ico" Link="Assets\icon.ico" />

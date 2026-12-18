@@ -1,7 +1,12 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/GTAnimator.App/GTAnimator.App.csproj" />
+    <Project Path="src/GTAnimator.Automation/GTAnimator.Automation.csproj" />
     <Project Path="src/GTAnimator.Core/GTAnimator.Core.csproj" />
     <Project Path="src/GTAnimator.Formats/GTAnimator.Formats.csproj" />
+    <Project Path="src/GTAnimator.Mcp/GTAnimator.Mcp.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/GTAnimator.Tests/GTAnimator.Tests.csproj" />
   </Folder>
 </Solution>

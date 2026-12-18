@@ -33,6 +33,21 @@ public sealed class AnimationClip(string name, int frameCount, int framesPerSeco
         return result;
     }
 
+    public IReadOnlyList<KeyValuePair<int, Quaternion>> RotationKeys(int bone) =>
+        _rotations.TryGetValue(bone, out var track) ? track.ToList() : [];
+
+    public IReadOnlyList<KeyValuePair<int, Vector3>> PositionKeys(int bone) =>
+        _positions.TryGetValue(bone, out var track) ? track.ToList() : [];
+
+    /// <summary>An independent copy: editing it leaves this clip untouched.</summary>
+    public AnimationClip Clone()
+    {
+        var copy = new AnimationClip(Name, FrameCount, FramesPerSecond);
+        foreach (var (bone, track) in _rotations) copy._rotations[bone] = new SortedList<int, Quaternion>(track);
+        foreach (var (bone, track) in _positions) copy._positions[bone] = new SortedList<int, Vector3>(track);
+        return copy;
+    }
+
     public bool HasKey(int bone, int frame) =>
         _rotations.TryGetValue(bone, out var track) && track.ContainsKey(frame);
 
