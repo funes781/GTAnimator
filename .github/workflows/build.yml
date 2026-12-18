@@ -1,0 +1,50 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Publish
+        run: >
+          dotnet publish src/GTAnimator.App/GTAnimator.App.csproj
+          -c Release -r win-x64 --self-contained
+          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true
+          -o publish
+
+      - name: Package
+        shell: pwsh
+        run: |
+          $name = "GTAnimator-${{ github.ref_type == 'tag' && github.ref_name || format('0.0.1-{0}', github.run_number) }}-win-x64"
+          New-Item -ItemType Directory $name | Out-Null
+          Copy-Item publish/GTAnimator.exe $name
+          Copy-Item publish/locales $name/locales -Recurse
+          Copy-Item LICENSE, README.md $name
+          Compress-Archive $name "$name.zip"
+          "ARCHIVE=$name.zip" | Out-File $env:GITHUB_ENV -Append
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GTAnimator-win-x64
+          path: ${{ env.ARCHIVE }}
+
+      - name: Release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ env.ARCHIVE }}
+          generate_release_notes: true

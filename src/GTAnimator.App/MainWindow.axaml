@@ -39,9 +39,6 @@
         <MenuItem x:Name="ResetCamera" Header="{DynamicResource menu.view.resetCamera}" InputGesture="Home" />
         <MenuItem x:Name="FullScreen" Header="{DynamicResource menu.view.fullscreen}" InputGesture="F11" />
       </MenuItem>
-      <MenuItem Header="{DynamicResource menu.help}">
-        <MenuItem x:Name="About" Header="{DynamicResource menu.help.about}" />
-      </MenuItem>
     </Menu>
 
     <Grid x:Name="Root" RowDefinitions="*,Auto,230" Margin="3">

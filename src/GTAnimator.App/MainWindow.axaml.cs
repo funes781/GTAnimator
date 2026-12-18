@@ -72,7 +72,6 @@ public partial class MainWindow : Window
         ShowGrid.Click += (_, _) => View.ShowGrid = ShowGrid.IsChecked;
         ResetCamera.Click += (_, _) => View.ResetCamera();
         FullScreen.Click += (_, _) => ToggleFullScreen();
-        About.Click += async (_, _) => await ShowAbout();
 
         First.Click += (_, _) => _state.Seek(0);
         Previous.Click += (_, _) => _state.Seek(_state.CurrentFrame - 1);
@@ -337,7 +336,6 @@ public partial class MainWindow : Window
     private void ToggleFullScreen() =>
         WindowState = WindowState == WindowState.FullScreen ? WindowState.Maximized : WindowState.FullScreen;
 
-    private Task ShowAbout() => ShowMessage(Loc.T("menu.help.about"), Loc.T("about.text"), "GTAnimator");
 
     private Task ShowMessage(string title, string text, string? heading = null)
     {

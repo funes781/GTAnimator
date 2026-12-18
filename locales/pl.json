@@ -6,13 +6,13 @@
   "menu.file": "_Plik",
   "menu.file.new": "Nowy",
   "menu.file.open": "Otwórz…",
-  "menu.file.search": "Szukaj w plikach gry…",
+  "menu.file.search": "Animacje…",
   "menu.file.ped": "Wybierz peda z gry…",
   "menu.file.importPed": "Importuj model peda…",
   "menu.file.removePed": "Usuń model peda",
   "menu.view.bones": "Kości",
   "busy.ped": "Wczytuję model…",
-  "ped.title": "Pedy w plikach gry",
+  "ped.title": "Pedy",
   "ped.hint": "Szukaj, np. cop",
   "ped.importTitle": "Zaznacz pliki .ydd (i opcjonalnie .yft)",
   "busy.game": "Czytam pliki gry…",
@@ -46,8 +46,6 @@
   "menu.view.grid": "Siatka",
   "menu.view.resetCamera": "Resetuj kamerę",
   "menu.view.fullscreen": "Pełny ekran",
-  "menu.help": "Pomo_c",
-  "menu.help.about": "O programie",
   "panel.bones": "Kości",
   "panel.properties": "Właściwości",
   "panel.rotation": "Obrót",
@@ -60,6 +58,5 @@
   "timeline.play": "Odtwórz",
   "timeline.pause": "Pauza",
   "timeline.next": "Następna klatka",
-  "timeline.last": "Na koniec",
-  "about.text": "Edytor animacji dla gier Rockstara. Wersja rozwojowa."
+  "timeline.last": "Na koniec"
 }

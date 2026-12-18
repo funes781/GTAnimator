@@ -6,13 +6,13 @@
   "menu.file": "_File",
   "menu.file.new": "New",
   "menu.file.open": "Open…",
-  "menu.file.search": "Search game files…",
+  "menu.file.search": "Animations…",
   "menu.file.ped": "Pick ped from game…",
   "menu.file.importPed": "Import ped model…",
   "menu.file.removePed": "Remove ped model",
   "menu.view.bones": "Bones",
   "busy.ped": "Loading model…",
-  "ped.title": "Peds in game files",
+  "ped.title": "Peds",
   "ped.hint": "Search, e.g. cop",
   "ped.importTitle": "Select .ydd files (and optionally .yft)",
   "busy.game": "Reading game files…",
@@ -46,8 +46,6 @@
   "menu.view.grid": "Grid",
   "menu.view.resetCamera": "Reset camera",
   "menu.view.fullscreen": "Full screen",
-  "menu.help": "_Help",
-  "menu.help.about": "About",
   "panel.bones": "Bones",
   "panel.properties": "Properties",
   "panel.rotation": "Rotation",
@@ -60,6 +58,5 @@
   "timeline.play": "Play",
   "timeline.pause": "Pause",
   "timeline.next": "Next frame",
-  "timeline.last": "Jump to end",
-  "about.text": "Animation editor for Rockstar games. Development build."
+  "timeline.last": "Jump to end"
 }
