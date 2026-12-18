@@ -19,12 +19,22 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
-      - name: Publish
+      - name: Test
+        run: dotnet test tests/GTAnimator.Tests -c Release
+
+      - name: Publish app
         run: >
           dotnet publish src/GTAnimator.App/GTAnimator.App.csproj
           -c Release -r win-x64 --self-contained
           -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true
           -o publish
+
+      - name: Publish MCP server
+        run: >
+          dotnet publish src/GTAnimator.Mcp/GTAnimator.Mcp.csproj
+          -c Release -r win-x64 --self-contained
+          -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true
+          -o publish-mcp
 
       - name: Package
         shell: pwsh
@@ -32,8 +42,9 @@ jobs:
           $name = "GTAnimator-${{ github.ref_type == 'tag' && github.ref_name || format('0.0.1-{0}', github.run_number) }}-win-x64"
           New-Item -ItemType Directory $name | Out-Null
           Copy-Item publish/GTAnimator.exe $name
+          Copy-Item publish-mcp/GTAnimator.Mcp.exe $name
           Copy-Item publish/locales $name/locales -Recurse
-          Copy-Item LICENSE, README.md $name
+          Copy-Item LICENSE, README.md, MCP.md $name
           Compress-Archive $name "$name.zip"
           "ARCHIVE=$name.zip" | Out-File $env:GITHUB_ENV -Append
 

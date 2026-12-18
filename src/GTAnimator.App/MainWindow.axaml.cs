@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Numerics;
 using Avalonia.Platform.Storage;
+using GTAnimator.Automation;
 using GTAnimator.Core;
 using GTAnimator.Formats;
 using Avalonia.Controls;
@@ -91,6 +92,7 @@ public partial class MainWindow : Window
         {
             View.Focus();
             GameLibrary.Preload();
+            StartControl();
         };
         UpdatePlayButton();
         Refresh();
@@ -145,10 +147,13 @@ public partial class MainWindow : Window
         if (_busy) return;
         var picked = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            FileTypeFilter = [new FilePickerFileType("GTA V animation") { Patterns = ["*.ycd", "*.ycd.xml"] }],
+            FileTypeFilter = [new FilePickerFileType("GTA V animation") { Patterns = ["*.ycd", "*.ycd.xml", "*.gtanim.json"] }],
         });
         if (picked.Count == 0 || picked[0].TryGetLocalPath() is not { } path) return;
-        await LoadAnimation(_ => AnimationFile.Open(path));
+        if (path.EndsWith(Project.Extension, StringComparison.OrdinalIgnoreCase))
+            await Run("busy.animation", () => Project.Load(new AppWorld(this), path));
+        else
+            await LoadAnimation(_ => AnimationFile.Open(path));
     }
 
     private async Task SearchInGame()
@@ -162,14 +167,23 @@ public partial class MainWindow : Window
     }
 
     /// <summary>The file contains no skeleton, so it is taken from the character model in the game.</summary>
-    private Task LoadAnimation(Func<GameArchive, AnimationFile> open) => Run("busy.animation", async () =>
+    private Task LoadAnimation(Func<GameArchive, AnimationFile> open) =>
+        Run("busy.animation", () => LoadAnimationCore(open, null));
+
+    private async Task LoadAnimationCore(Func<GameArchive, AnimationFile> open, string? clipName)
     {
         var game = await GameLibrary.GtaV();
         var current = _model?.Skeleton;
         var (file, ped) = await Task.Run(() => (open(game), current ?? game.PedSkeleton()));
-        // The first clip that moves bones (dictionaries are sometimes mixed with facial clips).
         var (name, clip) = await Task.Run(() =>
         {
+            if (clipName is not null)
+            {
+                var exact = file.Clips.FirstOrDefault(c => c.Equals(clipName, StringComparison.OrdinalIgnoreCase))
+                    ?? throw new ArgumentException($"No clip \"{clipName}\" in {file.Name}. Clips: {string.Join(", ", file.Clips.Take(30))}.");
+                return (exact, file.Load(exact, ped));
+            }
+            // The first clip that moves bones (dictionaries are sometimes mixed with facial clips).
             foreach (var candidate in file.Clips)
             {
                 var loaded = file.Load(candidate, ped);
@@ -186,7 +200,7 @@ public partial class MainWindow : Window
         _refreshing = false;
         Title = $"GTAnimator – {file.Name}";
         Display(clip);
-    });
+    }
 
     private async void ShowClip(string name)
     {

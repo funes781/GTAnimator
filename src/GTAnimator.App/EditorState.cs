@@ -39,5 +39,13 @@ public sealed class EditorState
         Changed?.Invoke();
     }
 
+    /// <summary>Swaps the clip (undo, loading a project); the playhead stays where it was.</summary>
+    public void ReplaceClip(AnimationClip clip)
+    {
+        Clip = clip;
+        Frame = Math.Clamp(Frame, 0, clip.FrameCount - 1);
+        Changed?.Invoke();
+    }
+
     public void NotifyEdited() => Changed?.Invoke();
 }
