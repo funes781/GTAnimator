@@ -11,3 +11,7 @@ to permit persons to whom the Software is furnished to do so, subject to the fol
 The above copyright notice and this permission notice shall be included in all copies or substantial portions of
 the Software.
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED.
+
+GTAnimator itself is licensed under AGPL-3.0 (see the LICENSE file in the repository root). That license covers
+the code written for GTAnimator. The parts derived from CodeWalker stay under the copyright of their original
+author and the Neodymium MIT notice above; they are not relicensed by this project.
