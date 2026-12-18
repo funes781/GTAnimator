@@ -5,11 +5,11 @@
         Width="460" Height="250" CanResize="False"
         WindowDecorations="None"
         WindowStartupLocation="CenterScreen"
-        Background="#232323">
+        Background="#161616">
   <Border BorderBrush="#404040" BorderThickness="1">
     <Grid RowDefinitions="*,Auto,Auto" Margin="28,20">
-      <TextBlock Text="GTAnimator" FontSize="34" FontWeight="SemiBold"
-                 HorizontalAlignment="Center" VerticalAlignment="Center" />
+      <Image Source="avares://GTAnimator/Assets/logo.png" VerticalAlignment="Center"
+             RenderOptions.BitmapInterpolationMode="HighQuality" />
       <TextBlock x:Name="Status" Grid.Row="1" Classes="muted" FontSize="11" Margin="0,0,0,8" />
       <ProgressBar x:Name="Progress" Grid.Row="2" Minimum="0" Maximum="100" MinHeight="4" Height="4">
         <ProgressBar.Transitions>

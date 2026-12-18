@@ -20,6 +20,7 @@
     <Style Selector="Window">
       <Setter Property="FontSize" Value="12" />
       <Setter Property="Foreground" Value="#D6D6D6" />
+      <Setter Property="Icon" Value="avares://GTAnimator/Assets/icon.ico" />
     </Style>
     <Style Selector="Border.area">
       <Setter Property="Background" Value="#2B2B2B" />
