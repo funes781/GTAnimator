@@ -3,12 +3,19 @@
         xmlns:c="using:GTAnimator.App.Controls"
         x:Class="GTAnimator.App.MainWindow"
         Title="GTAnimator"
+        ExtendClientAreaToDecorationsHint="True"
+        ExtendClientAreaTitleBarHeightHint="32"
         Width="1280" Height="800" MinWidth="900" MinHeight="560"
         WindowState="Maximized" WindowStartupLocation="CenterScreen"
-        Background="#181818">
+        Background="{DynamicResource AppBack}">
   <DockPanel>
 
-    <Menu x:Name="MainMenu" DockPanel.Dock="Top" Background="#1F1F1F" Padding="6,2">
+    <Border x:Name="TitleBar" DockPanel.Dock="Top" Height="32" Background="{DynamicResource TitleBarBack}">
+      <TextBlock x:Name="VersionText" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,150,0" FontSize="11"
+                 IsHitTestVisible="False" Foreground="{DynamicResource TitleBarMuted}" />
+    </Border>
+
+    <Menu x:Name="MainMenu" DockPanel.Dock="Top" Background="{DynamicResource MenuBack}" Padding="6,2">
       <MenuItem Header="{DynamicResource menu.file}">
         <MenuItem Header="{DynamicResource menu.file.new}" IsEnabled="False" />
         <MenuItem x:Name="OpenFile" Header="{DynamicResource menu.file.open}" InputGesture="Ctrl+O" />
@@ -28,6 +35,11 @@
         <MenuItem x:Name="RemoveKey" Header="{DynamicResource menu.edit.removeKey}" InputGesture="Delete" />
         <Separator />
         <MenuItem x:Name="Languages" Header="{DynamicResource menu.edit.language}" />
+        <MenuItem Header="{DynamicResource menu.edit.theme}">
+          <MenuItem x:Name="ThemeSystem" Header="{DynamicResource theme.system}" ToggleType="Radio" GroupName="theme" />
+          <MenuItem x:Name="ThemeLight" Header="{DynamicResource theme.light}" ToggleType="Radio" GroupName="theme" />
+          <MenuItem x:Name="ThemeDark" Header="{DynamicResource theme.dark}" ToggleType="Radio" GroupName="theme" />
+        </MenuItem>
         <MenuItem x:Name="GamePaths" Header="{DynamicResource menu.edit.gamePaths}" />
       </MenuItem>
       <MenuItem Header="{DynamicResource menu.view}">
@@ -46,7 +58,7 @@
         <Border Classes="area">
           <Panel>
             <c:Viewport x:Name="View" />
-            <Border x:Name="Busy" IsVisible="False" Background="#E0232323" CornerRadius="6" Padding="20,14"
+            <Border x:Name="Busy" IsVisible="False" Background="{DynamicResource BusyBack}" CornerRadius="6" Padding="20,14"
                     HorizontalAlignment="Center" VerticalAlignment="Center">
               <StackPanel Spacing="10" MinWidth="260">
                 <TextBlock x:Name="BusyText" HorizontalAlignment="Center" />
@@ -68,7 +80,7 @@
               <Grid x:Name="SkeletonProperties" RowDefinitions="Auto,*,Auto,Auto" IsVisible="False">
                 <TextBlock Classes="muted" Text="{DynamicResource panel.bones}" Margin="12,10,12,4" />
                 <TreeView x:Name="Bones" Grid.Row="1" Background="Transparent" />
-                <GridSplitter Grid.Row="2" ResizeDirection="Rows" Background="#333333" />
+                <GridSplitter Grid.Row="2" ResizeDirection="Rows" Background="{DynamicResource SplitterBack}" />
                 <Panel Grid.Row="3" Margin="12">
                   <TextBlock x:Name="NoSelection" Classes="muted" Text="{DynamicResource panel.noSelection}"
                              HorizontalAlignment="Center" />

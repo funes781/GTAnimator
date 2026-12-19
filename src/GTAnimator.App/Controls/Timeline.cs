@@ -10,19 +10,34 @@ namespace GTAnimator.App.Controls;
 public sealed class Timeline : Control
 {
     private const double Labels = 160, Ruler = 22, Row = 20, Edge = 20;
-    private static readonly IBrush Back = new SolidColorBrush(Color.Parse("#262626"));
-    private static readonly IBrush RulerBack = new SolidColorBrush(Color.Parse("#2F2F2F"));
-    private static readonly IBrush LabelBack = new SolidColorBrush(Color.Parse("#2B2B2B"));
-    private static readonly IBrush Selected = new SolidColorBrush(Color.Parse("#3A4252"));
-    private static readonly IBrush Text = new SolidColorBrush(Color.Parse("#A0A0A0"));
-    private static readonly IBrush Key = new SolidColorBrush(Color.Parse("#D6D6D6"));
+    private IBrush Back = null!, RulerBack = null!, LabelBack = null!, Selected = null!, Text = null!, Key = null!;
+    private IBrush Head = null!;
     private static readonly IBrush KeySelected = new SolidColorBrush(Color.Parse("#FFA033"));
-    private static readonly IBrush Head = new SolidColorBrush(Color.Parse("#4772B3"));
-    private static readonly IPen Line = new Pen(new SolidColorBrush(Color.Parse("#353535")));
-    private static readonly IPen Playhead = new Pen(Head, 1.5);
+    private IPen Line = null!, Playhead = null!;
 
     private EditorState? _state;
     private bool _scrubbing;
+
+    public Timeline() => ActualThemeVariantChanged += (_, _) => { LoadPalette(); InvalidateVisual(); };
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        LoadPalette();
+    }
+
+    private void LoadPalette()
+    {
+        Back = Palette.Brush(this, "TimelineBack");
+        RulerBack = Palette.Brush(this, "TimelineRuler");
+        LabelBack = Palette.Brush(this, "TimelineLabel");
+        Selected = Palette.Brush(this, "TimelineSelected");
+        Text = Palette.Brush(this, "TimelineText");
+        Key = Palette.Brush(this, "TimelineKey");
+        Head = new SolidColorBrush(Color.Parse("#4772B3"));
+        Line = new Pen(Palette.Brush(this, "TimelineLine"));
+        Playhead = new Pen(Head, 1.5);
+    }
 
     public void Attach(EditorState state)
     {
