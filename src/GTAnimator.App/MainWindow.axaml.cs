@@ -32,6 +32,9 @@ public partial class MainWindow : Window
         View.Attach(_state);
         Tracks.Attach(_state);
         BuildLanguageMenu();
+        BuildThemeMenu();
+        Title = AppInfo.Title;
+        TitleBar.PointerPressed += OnTitleBarPressed;
 
         _state.Changed += Refresh;
         _state.SelectionChanged += () => Bones.SelectedItem = _items.GetValueOrDefault(_state.SelectedBone);
@@ -198,7 +201,7 @@ public partial class MainWindow : Window
         Clips.SelectedItem = name;
         Clips.IsVisible = true;
         _refreshing = false;
-        Title = $"GTAnimator – {file.Name}";
+        Title = $"{AppInfo.Title} – {file.Name}";
         Display(clip);
     }
 
@@ -347,8 +350,11 @@ public partial class MainWindow : Window
         Root.RowDefinitions[2].Height = new GridLength(ShowTimeline.IsChecked ? 230 : 0);
     }
 
-    private void ToggleFullScreen() =>
+    private void ToggleFullScreen()
+    {
         WindowState = WindowState == WindowState.FullScreen ? WindowState.Maximized : WindowState.FullScreen;
+        TitleBar.IsVisible = WindowState != WindowState.FullScreen;
+    }
 
 
     private Task ShowMessage(string title, string text, string? heading = null)

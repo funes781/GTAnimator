@@ -5,6 +5,7 @@
         Width="460" Height="250" CanResize="False"
         WindowDecorations="None"
         WindowStartupLocation="CenterScreen"
+        RequestedThemeVariant="Dark"
         Background="#161616">
   <Border BorderBrush="#404040" BorderThickness="1">
     <Grid RowDefinitions="*,Auto,Auto" Margin="28,20">

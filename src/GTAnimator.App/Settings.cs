@@ -12,6 +12,7 @@ public sealed class Settings
     public static Settings Current { get; private set; } = new();
 
     public string? Language { get; set; }
+    public string? Theme { get; set; }
     public string? GtaVPath { get; set; }
     public string? Rdr2Path { get; set; }
 

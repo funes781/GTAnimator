@@ -1,34 +1,94 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             x:Class="GTAnimator.App.App"
-             RequestedThemeVariant="Dark">
+             x:Class="GTAnimator.App.App">
   <Application.Resources>
-    <x:Double x:Key="ControlContentThemeFontSize">12</x:Double>
-    <StreamGeometry x:Key="IconFirst">M0,0 H2 V12 H0 Z M12,0 V12 L3,6 Z</StreamGeometry>
-    <StreamGeometry x:Key="IconPrevious">M10,0 V12 L1,6 Z</StreamGeometry>
-    <StreamGeometry x:Key="IconPlay">M1,0 L11,6 L1,12 Z</StreamGeometry>
-    <StreamGeometry x:Key="IconPause">M1,0 H4.5 V12 H1 Z M7.5,0 H11 V12 H7.5 Z</StreamGeometry>
-    <StreamGeometry x:Key="IconNext">M2,0 L11,6 L2,12 Z</StreamGeometry>
-    <StreamGeometry x:Key="IconLast">M0,0 L9,6 L0,12 Z M10,0 H12 V12 H10 Z</StreamGeometry>
+    <ResourceDictionary>
+      <x:Double x:Key="ControlContentThemeFontSize">12</x:Double>
+      <StreamGeometry x:Key="IconFirst">M0,0 H2 V12 H0 Z M12,0 V12 L3,6 Z</StreamGeometry>
+      <StreamGeometry x:Key="IconPrevious">M10,0 V12 L1,6 Z</StreamGeometry>
+      <StreamGeometry x:Key="IconPlay">M1,0 L11,6 L1,12 Z</StreamGeometry>
+      <StreamGeometry x:Key="IconPause">M1,0 H4.5 V12 H1 Z M7.5,0 H11 V12 H7.5 Z</StreamGeometry>
+      <StreamGeometry x:Key="IconNext">M2,0 L11,6 L2,12 Z</StreamGeometry>
+      <StreamGeometry x:Key="IconLast">M0,0 L9,6 L0,12 Z M10,0 H12 V12 H10 Z</StreamGeometry>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="AppBack" Color="#181818" />
+          <SolidColorBrush x:Key="MenuBack" Color="#1F1F1F" />
+          <SolidColorBrush x:Key="AreaBack" Color="#2B2B2B" />
+          <SolidColorBrush x:Key="HeaderBack" Color="#333333" />
+          <SolidColorBrush x:Key="TextMain" Color="#D6D6D6" />
+          <SolidColorBrush x:Key="MutedText" Color="#7A7A7A" />
+          <SolidColorBrush x:Key="TransportBack" Color="#4A4A4A" />
+          <SolidColorBrush x:Key="SplitterBack" Color="#333333" />
+          <SolidColorBrush x:Key="BusyBack" Color="#E0232323" />
+          <SolidColorBrush x:Key="PanelBack" Color="#232323" />
+          <SolidColorBrush x:Key="ListBack" Color="#1D1D1D" />
+          <SolidColorBrush x:Key="TitleBarBack" Color="#000000" />
+          <SolidColorBrush x:Key="TitleBarText" Color="#E6E6E6" />
+          <SolidColorBrush x:Key="TitleBarMuted" Color="#8A8A8A" />
+          <SolidColorBrush x:Key="TimelineBack" Color="#262626" />
+          <SolidColorBrush x:Key="TimelineRuler" Color="#2F2F2F" />
+          <SolidColorBrush x:Key="TimelineLabel" Color="#2B2B2B" />
+          <SolidColorBrush x:Key="TimelineSelected" Color="#3A4252" />
+          <SolidColorBrush x:Key="TimelineText" Color="#A0A0A0" />
+          <SolidColorBrush x:Key="TimelineKey" Color="#D6D6D6" />
+          <SolidColorBrush x:Key="TimelineLine" Color="#353535" />
+          <SolidColorBrush x:Key="ViewportBack" Color="#393939" />
+          <SolidColorBrush x:Key="ViewportGrid" Color="#474747" />
+          <SolidColorBrush x:Key="BoneBone" Color="#B8B8B8" />
+          <SolidColorBrush x:Key="BoneThin" Color="#9CB6DC" />
+          <SolidColorBrush x:Key="JointFill" Color="#DCDCDC" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="AppBack" Color="#D9D9D9" />
+          <SolidColorBrush x:Key="MenuBack" Color="#EEEEEE" />
+          <SolidColorBrush x:Key="AreaBack" Color="#F4F4F4" />
+          <SolidColorBrush x:Key="HeaderBack" Color="#E4E4E4" />
+          <SolidColorBrush x:Key="TextMain" Color="#1E1E1E" />
+          <SolidColorBrush x:Key="MutedText" Color="#6E6E6E" />
+          <SolidColorBrush x:Key="TransportBack" Color="#D6D6D6" />
+          <SolidColorBrush x:Key="SplitterBack" Color="#CFCFCF" />
+          <SolidColorBrush x:Key="BusyBack" Color="#E0F4F4F4" />
+          <SolidColorBrush x:Key="PanelBack" Color="#F0F0F0" />
+          <SolidColorBrush x:Key="ListBack" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="TitleBarBack" Color="#F3F3F3" />
+          <SolidColorBrush x:Key="TitleBarText" Color="#1E1E1E" />
+          <SolidColorBrush x:Key="TitleBarMuted" Color="#6A6A6A" />
+          <SolidColorBrush x:Key="TimelineBack" Color="#F0F0F0" />
+          <SolidColorBrush x:Key="TimelineRuler" Color="#E2E2E2" />
+          <SolidColorBrush x:Key="TimelineLabel" Color="#E8E8E8" />
+          <SolidColorBrush x:Key="TimelineSelected" Color="#C8D6EC" />
+          <SolidColorBrush x:Key="TimelineText" Color="#606060" />
+          <SolidColorBrush x:Key="TimelineKey" Color="#3C3C3C" />
+          <SolidColorBrush x:Key="TimelineLine" Color="#D2D2D2" />
+          <SolidColorBrush x:Key="ViewportBack" Color="#D2D2D2" />
+          <SolidColorBrush x:Key="ViewportGrid" Color="#B9B9B9" />
+          <SolidColorBrush x:Key="BoneBone" Color="#5E5E5E" />
+          <SolidColorBrush x:Key="BoneThin" Color="#4C6A99" />
+          <SolidColorBrush x:Key="JointFill" Color="#3A3A3A" />
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+    </ResourceDictionary>
   </Application.Resources>
   <Application.Styles>
     <FluentTheme DensityStyle="Compact">
       <FluentTheme.Palettes>
         <ColorPaletteResources x:Key="Dark" Accent="#4772B3" />
+        <ColorPaletteResources x:Key="Light" Accent="#4772B3" />
       </FluentTheme.Palettes>
     </FluentTheme>
     <Style Selector="Window">
       <Setter Property="FontSize" Value="12" />
-      <Setter Property="Foreground" Value="#D6D6D6" />
+      <Setter Property="Foreground" Value="{DynamicResource TextMain}" />
       <Setter Property="Icon" Value="avares://GTAnimator/Assets/icon.ico" />
     </Style>
     <Style Selector="Border.area">
-      <Setter Property="Background" Value="#2B2B2B" />
+      <Setter Property="Background" Value="{DynamicResource AreaBack}" />
       <Setter Property="CornerRadius" Value="5" />
       <Setter Property="ClipToBounds" Value="True" />
     </Style>
     <Style Selector="Border.header">
-      <Setter Property="Background" Value="#333333" />
+      <Setter Property="Background" Value="{DynamicResource HeaderBack}" />
       <Setter Property="Height" Value="28" />
       <Setter Property="Padding" Value="10,0" />
     </Style>
@@ -37,7 +97,7 @@
       <Setter Property="FontWeight" Value="Medium" />
     </Style>
     <Style Selector="TextBlock.muted">
-      <Setter Property="Foreground" Value="#7A7A7A" />
+      <Setter Property="Foreground" Value="{DynamicResource MutedText}" />
     </Style>
     <Style Selector="Button.transport">
       <Setter Property="Width" Value="28" />
@@ -45,7 +105,7 @@
       <Setter Property="MinHeight" Value="22" />
       <Setter Property="Padding" Value="0" />
       <Setter Property="CornerRadius" Value="3" />
-      <Setter Property="Background" Value="#4A4A4A" />
+      <Setter Property="Background" Value="{DynamicResource TransportBack}" />
       <Setter Property="HorizontalContentAlignment" Value="Center" />
       <Setter Property="VerticalContentAlignment" Value="Center" />
       <Setter Property="Focusable" Value="False" />

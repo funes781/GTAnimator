@@ -3,7 +3,7 @@
         x:Class="GTAnimator.App.SearchWindow"
         Width="720" Height="560" MinWidth="480" MinHeight="320"
         WindowStartupLocation="CenterOwner"
-        Background="#232323">
+        Background="{DynamicResource PanelBack}">
   <DockPanel Margin="12">
     <TextBox x:Name="Query" DockPanel.Dock="Top" Margin="0,0,0,8" />
     <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
@@ -11,6 +11,6 @@
               Classes="accent" MinWidth="90" HorizontalContentAlignment="Center" />
       <TextBlock x:Name="Count" Classes="muted" VerticalAlignment="Center" />
     </DockPanel>
-    <ListBox x:Name="Results" Background="#1D1D1D" />
+    <ListBox x:Name="Results" Background="{DynamicResource ListBack}" />
   </DockPanel>
 </Window>

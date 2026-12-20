@@ -8,6 +8,15 @@ public partial class App : Application
 {
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
+    /// <summary>Brings the open window forward when the user starts the program a second time.</summary>
+    public static void BringToFront()
+    {
+        if (Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime { MainWindow: { } window }) return;
+        if (window.WindowState == Avalonia.Controls.WindowState.Minimized) window.WindowState = Avalonia.Controls.WindowState.Normal;
+        window.Show();
+        window.Activate();
+    }
+
     public override void OnFrameworkInitializationCompleted()
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
@@ -30,6 +39,7 @@ public partial class App : Application
         // There is little to load so far, so the pauses keep the splash screen visible long enough to be seen.
         // New steps (e.g. indexing game files) go here.
         Settings.Load();
+        AppTheme.Apply();
         Loc.LoadSaved();
         await splash.Step(35, "splash.settings");
 

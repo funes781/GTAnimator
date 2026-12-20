@@ -12,13 +12,11 @@ namespace GTAnimator.App.Controls;
 public sealed class Viewport : Control
 {
     private const float Near = 0.1f;
-    private static readonly IBrush Back = new SolidColorBrush(Color.Parse("#393939"));
-    private static readonly IPen Grid = new Pen(new SolidColorBrush(Color.Parse("#474747")));
+    private IBrush Back = null!, JointFill = null!;
+    private IPen Grid = null!, BonePen = null!, ThinPen = null!;
     private static readonly Color Red = Color.Parse("#B4434E"), Green = Color.Parse("#6E9B2F"), Blue = Color.Parse("#3B74B5");
     private static readonly IPen AxisX = new Pen(new SolidColorBrush(Red), 1.3);
     private static readonly IPen AxisY = new Pen(new SolidColorBrush(Green), 1.3);
-    private static readonly IPen BonePen = new Pen(new SolidColorBrush(Color.Parse("#B8B8B8")), 4, lineCap: PenLineCap.Round);
-    private static readonly IPen ThinPen = new Pen(new SolidColorBrush(Color.Parse("#9CB6DC")), 1.2);
     private static readonly IPen SelectedPen = new Pen(new SolidColorBrush(Color.Parse("#FFA033")), 5, lineCap: PenLineCap.Round);
 
     private EditorState? _state;
@@ -33,9 +31,25 @@ public sealed class Viewport : Control
 
     public Viewport()
     {
+        ActualThemeVariantChanged += (_, _) => { LoadPalette(); InvalidateVisual(); };
         ClipToBounds = true;
         Focusable = true;
         ResetCamera();
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        LoadPalette();
+    }
+
+    private void LoadPalette()
+    {
+        Back = Palette.Brush(this, "ViewportBack");
+        Grid = new Pen(Palette.Brush(this, "ViewportGrid"));
+        BonePen = new Pen(Palette.Brush(this, "BoneBone"), 4, lineCap: PenLineCap.Round);
+        ThinPen = new Pen(Palette.Brush(this, "BoneThin"), 1.2);
+        JointFill = Palette.Brush(this, "JointFill");
     }
 
     public bool ShowGrid
@@ -145,7 +159,7 @@ public sealed class Viewport : Control
                     _joints[parent], _joints[i]);
         }
         for (var i = 0; i < _joints.Length; i++)
-            context.DrawEllipse(i == _state!.SelectedBone ? Brushes.Orange : Brushes.Gainsboro, null, _joints[i],
+            context.DrawEllipse(i == _state!.SelectedBone ? Brushes.Orange : JointFill, null, _joints[i],
                 radius, radius);
     }
 
