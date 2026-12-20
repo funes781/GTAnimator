@@ -3,6 +3,7 @@
         xmlns:c="using:GTAnimator.App.Controls"
         x:Class="GTAnimator.App.MainWindow"
         Title="GTAnimator"
+        CanMaximize="False"
         ExtendClientAreaToDecorationsHint="True"
         ExtendClientAreaTitleBarHeightHint="32"
         Width="1280" Height="800" MinWidth="900" MinHeight="560"
@@ -11,8 +12,6 @@
   <DockPanel>
 
     <Border x:Name="TitleBar" DockPanel.Dock="Top" Height="32" Background="{DynamicResource TitleBarBack}">
-      <TextBlock x:Name="VersionText" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,150,0" FontSize="11"
-                 IsHitTestVisible="False" Foreground="{DynamicResource TitleBarMuted}" />
     </Border>
 
     <Menu x:Name="MainMenu" DockPanel.Dock="Top" Background="{DynamicResource MenuBack}" Padding="6,2">

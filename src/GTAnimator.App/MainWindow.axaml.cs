@@ -33,7 +33,7 @@ public partial class MainWindow : Window
         Tracks.Attach(_state);
         BuildLanguageMenu();
         BuildThemeMenu();
-        VersionText.Text = AppInfo.VersionText;
+        Title = AppInfo.Title;
         TitleBar.PointerPressed += OnTitleBarPressed;
 
         _state.Changed += Refresh;
@@ -201,7 +201,7 @@ public partial class MainWindow : Window
         Clips.SelectedItem = name;
         Clips.IsVisible = true;
         _refreshing = false;
-        Title = $"GTAnimator – {file.Name}";
+        Title = $"{AppInfo.Title} – {file.Name}";
         Display(clip);
     }
 
