@@ -72,7 +72,7 @@ public sealed class Viewport : Control
 
     public void ResetCamera()
     {
-        (_yaw, _pitch, _distance) = (215, 22, 5);
+        (_yaw, _pitch, _distance) = (35, 22, 5);
         InvalidateVisual();
     }
 

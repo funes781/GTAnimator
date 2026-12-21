@@ -25,6 +25,8 @@ public partial class MainWindow : Window
     private Skeleton? _ped;
     private PedModel? _model;
 
+    private const string StartPed = "mp_m_freemode_01";
+
     public MainWindow()
     {
         InitializeComponent();
@@ -95,10 +97,23 @@ public partial class MainWindow : Window
         {
             View.Focus();
             GameLibrary.Preload();
+            _ = LoadStartPed();
             StartControl();
         };
         UpdatePlayButton();
         Refresh();
+    }
+
+    /// <summary>The freemode character is put on the scene at start, so there is something to animate right away.</summary>
+    private async Task LoadStartPed()
+    {
+        if (!Core.Game.GtaV.IsInstalledIn(Settings.Current.GtaVPath)) return;
+        await Run("busy.ped", async () =>
+        {
+            var game = await GameLibrary.GtaV();
+            if (game.PedNames.Contains(StartPed, StringComparer.OrdinalIgnoreCase))
+                UsePed(await Task.Run(() => game.LoadPed(StartPed)));
+        });
     }
 
     private async Task PickPedFromGame()
