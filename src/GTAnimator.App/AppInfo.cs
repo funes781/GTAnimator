@@ -4,7 +4,7 @@ namespace GTAnimator.App;
 
 internal static class AppInfo
 {
-    /// <summary>"GTAnimator (0.0.3)": the window title, version without the git suffix.</summary>
+    /// <summary>"GTAnimator (0.0.4)": the window title, version without the git suffix.</summary>
     public static string Title { get; } = $"GTAnimator ({Version()})";
 
     private static string Version()
