@@ -19,34 +19,44 @@
       <MenuItem Header="{DynamicResource menu.file}">
         <MenuItem Header="{DynamicResource menu.file.new}" IsEnabled="False" />
         <MenuItem x:Name="OpenFile" Header="{DynamicResource menu.file.open}" InputGesture="Ctrl+O" />
+        <Separator />
+        <MenuItem x:Name="Save" Header="{DynamicResource menu.file.save}" InputGesture="Ctrl+S" />
+        <MenuItem x:Name="SaveAs" Header="{DynamicResource menu.file.saveAs}" InputGesture="Ctrl+Shift+S" />
+        <MenuItem Header="{DynamicResource menu.file.import}" IsEnabled="False" />
+        <MenuItem Header="{DynamicResource menu.file.export}" IsEnabled="False" />
+        <Separator />
         <MenuItem x:Name="SearchGame" Header="{DynamicResource menu.file.search}" InputGesture="Ctrl+F" />
         <Separator />
         <MenuItem x:Name="PickPed" Header="{DynamicResource menu.file.ped}" InputGesture="Ctrl+P" />
         <MenuItem x:Name="ImportPed" Header="{DynamicResource menu.file.importPed}" />
         <MenuItem x:Name="RemovePed" Header="{DynamicResource menu.file.removePed}" IsEnabled="False" />
         <Separator />
-        <MenuItem Header="{DynamicResource menu.file.save}" IsEnabled="False" />
-        <MenuItem Header="{DynamicResource menu.file.export}" IsEnabled="False" />
+        <MenuItem x:Name="PickProp" Header="{DynamicResource menu.file.prop}" />
+        <MenuItem x:Name="ImportProp" Header="{DynamicResource menu.file.importProp}" />
+        <MenuItem x:Name="RemoveProp" Header="{DynamicResource menu.file.removeProp}" IsEnabled="False" />
+        <MenuItem Header="{DynamicResource menu.file.propPlace}">
+          <MenuItem x:Name="PropRightHand" Header="{DynamicResource prop.rightHand}" ToggleType="Radio" IsChecked="True" />
+          <MenuItem x:Name="PropLeftHand" Header="{DynamicResource prop.leftHand}" ToggleType="Radio" />
+          <MenuItem x:Name="PropGround" Header="{DynamicResource prop.ground}" ToggleType="Radio" />
+        </MenuItem>
         <Separator />
         <MenuItem x:Name="Exit" Header="{DynamicResource menu.file.exit}" />
       </MenuItem>
       <MenuItem Header="{DynamicResource menu.edit}">
+        <MenuItem x:Name="Undo" Header="{DynamicResource menu.edit.undo}" InputGesture="Ctrl+Z" />
+        <MenuItem x:Name="Redo" Header="{DynamicResource menu.edit.redo}" InputGesture="Ctrl+Y" />
+        <Separator />
         <MenuItem x:Name="AddKey" Header="{DynamicResource menu.edit.addKey}" InputGesture="K" />
         <MenuItem x:Name="RemoveKey" Header="{DynamicResource menu.edit.removeKey}" InputGesture="Delete" />
         <Separator />
-        <MenuItem x:Name="Languages" Header="{DynamicResource menu.edit.language}" />
-        <MenuItem Header="{DynamicResource menu.edit.theme}">
-          <MenuItem x:Name="ThemeSystem" Header="{DynamicResource theme.system}" ToggleType="Radio" GroupName="theme" />
-          <MenuItem x:Name="ThemeLight" Header="{DynamicResource theme.light}" ToggleType="Radio" GroupName="theme" />
-          <MenuItem x:Name="ThemeDark" Header="{DynamicResource theme.dark}" ToggleType="Radio" GroupName="theme" />
-        </MenuItem>
-        <MenuItem x:Name="GamePaths" Header="{DynamicResource menu.edit.gamePaths}" />
+        <MenuItem x:Name="OpenSettings" Header="{DynamicResource menu.edit.settings}" />
       </MenuItem>
       <MenuItem Header="{DynamicResource menu.view}">
         <MenuItem x:Name="ShowProperties" Header="{DynamicResource menu.view.properties}" ToggleType="CheckBox" IsChecked="True" />
         <MenuItem x:Name="ShowTimeline" Header="{DynamicResource menu.view.timeline}" ToggleType="CheckBox" IsChecked="True" />
         <MenuItem x:Name="ShowGrid" Header="{DynamicResource menu.view.grid}" ToggleType="CheckBox" IsChecked="True" />
         <MenuItem x:Name="ShowBones" Header="{DynamicResource menu.view.bones}" ToggleType="CheckBox" IsChecked="True" />
+        <MenuItem x:Name="ShowHelpers" Header="{DynamicResource menu.view.helpers}" ToggleType="CheckBox" />
         <Separator />
         <MenuItem x:Name="ResetCamera" Header="{DynamicResource menu.view.resetCamera}" InputGesture="Home" />
         <MenuItem x:Name="FullScreen" Header="{DynamicResource menu.view.fullscreen}" InputGesture="F11" />
@@ -58,6 +68,36 @@
         <Border Classes="area">
           <Panel>
             <c:Viewport x:Name="View" />
+            <!-- Mode switch as in Blender: icons only, the name is in the tooltip. -->
+            <StackPanel Orientation="Horizontal" Spacing="2" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10">
+              <ToggleButton x:Name="ObjectMode" IsChecked="True" Focusable="False" Width="32" Height="30" Padding="0"
+                            HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                            ToolTip.Tip="{DynamicResource mode.object}">
+                <Path Data="{StaticResource IconObjectMode}" Stroke="{Binding $parent[ToggleButton].Foreground}"
+                      StrokeThickness="1.3" Width="16" Height="16" />
+              </ToggleButton>
+              <ToggleButton x:Name="EditMode" Focusable="False" Width="32" Height="30" Padding="0"
+                            HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                            ToolTip.Tip="{DynamicResource mode.edit}">
+                <Path Data="{StaticResource IconEditMode}" Stroke="{Binding $parent[ToggleButton].Foreground}"
+                      StrokeThickness="1.3" Width="16" Height="16" />
+              </ToggleButton>
+            </StackPanel>
+            <!-- Edit mode tools, below the mode switch. -->
+            <StackPanel x:Name="BoneTools" IsVisible="False" Spacing="2" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10,48,0,0">
+              <ToggleButton x:Name="RotateTool" IsChecked="True" Focusable="False" Width="32" Height="30" Padding="0"
+                            HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                            >
+                <Path Data="{StaticResource IconRotate}" Stroke="{Binding $parent[ToggleButton].Foreground}"
+                      StrokeThickness="1.3" Width="16" Height="16" />
+              </ToggleButton>
+              <ToggleButton x:Name="MoveTool" Focusable="False" Width="32" Height="30" Padding="0"
+                            HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                            >
+                <Path Data="{StaticResource IconMove}" Stroke="{Binding $parent[ToggleButton].Foreground}"
+                      StrokeThickness="1.3" Width="16" Height="16" />
+              </ToggleButton>
+            </StackPanel>
             <Border x:Name="Busy" IsVisible="False" Background="{DynamicResource BusyBack}" CornerRadius="6" Padding="20,14"
                     HorizontalAlignment="Center" VerticalAlignment="Center">
               <StackPanel Spacing="10" MinWidth="260">
@@ -79,9 +119,10 @@
                          HorizontalAlignment="Center" VerticalAlignment="Center" />
               <Grid x:Name="SkeletonProperties" RowDefinitions="Auto,*,Auto,Auto" IsVisible="False">
                 <TextBlock Classes="muted" Text="{DynamicResource panel.bones}" Margin="12,10,12,4" />
-                <TreeView x:Name="Bones" Grid.Row="1" Background="Transparent" />
+                <TreeView x:Name="Bones" SelectionMode="Multiple" Grid.Row="1" Background="Transparent" />
                 <GridSplitter Grid.Row="2" ResizeDirection="Rows" Background="{DynamicResource SplitterBack}" />
-                <Panel Grid.Row="3" Margin="12">
+                <ScrollViewer Grid.Row="3" MaxHeight="340">
+                <Panel Margin="12">
                   <TextBlock x:Name="NoSelection" Classes="muted" Text="{DynamicResource panel.noSelection}"
                              HorizontalAlignment="Center" />
                   <StackPanel x:Name="BoneProperties" Spacing="6" IsVisible="False">
@@ -95,8 +136,18 @@
                       <TextBlock Grid.Row="4" Text="Z" VerticalAlignment="Center" />
                       <NumericUpDown x:Name="RotationZ" Grid.Row="4" Grid.Column="1" Minimum="-180" Maximum="180" FormatString="0.0" />
                     </Grid>
+                    <TextBlock Classes="muted" Text="{DynamicResource panel.position}" Margin="0,6,0,0" />
+                    <Grid ColumnDefinitions="22,*" RowDefinitions="Auto,4,Auto,4,Auto">
+                      <TextBlock Text="X" VerticalAlignment="Center" />
+                      <NumericUpDown x:Name="PositionX" Grid.Column="1" Minimum="-10" Maximum="10" Increment="0.01" FormatString="0.000" />
+                      <TextBlock Grid.Row="2" Text="Y" VerticalAlignment="Center" />
+                      <NumericUpDown x:Name="PositionY" Grid.Row="2" Grid.Column="1" Minimum="-10" Maximum="10" Increment="0.01" FormatString="0.000" />
+                      <TextBlock Grid.Row="4" Text="Z" VerticalAlignment="Center" />
+                      <NumericUpDown x:Name="PositionZ" Grid.Row="4" Grid.Column="1" Minimum="-10" Maximum="10" Increment="0.01" FormatString="0.000" />
+                    </Grid>
                   </StackPanel>
                 </Panel>
+                </ScrollViewer>
               </Grid>
             </Panel>
           </DockPanel>

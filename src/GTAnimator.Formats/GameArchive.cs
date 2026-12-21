@@ -11,12 +11,15 @@ public sealed class GameArchive
     private readonly Dictionary<string, RpfResource> _animations;
     private readonly List<RpfResource> _pedModels;
     private readonly Dictionary<string, (RpfResource Skeleton, List<RpfResource> Meshes)> _peds;
+    private readonly Dictionary<string, RpfResource> _props;
     private Skeleton? _pedSkeleton;
 
     private GameArchive(string folder, Dictionary<string, RpfResource> animations, List<RpfResource> pedModels,
-        Dictionary<string, (RpfResource Skeleton, List<RpfResource> Meshes)> peds)
+        Dictionary<string, (RpfResource Skeleton, List<RpfResource> Meshes)> peds, Dictionary<string, RpfResource> props)
     {
         _peds = peds;
+        _props = props;
+        PropNames = props.Keys.Order(StringComparer.OrdinalIgnoreCase).ToList();
         PedNames = peds.Keys.Order(StringComparer.OrdinalIgnoreCase).ToList();
         Folder = folder;
         _animations = animations;
@@ -28,6 +31,9 @@ public sealed class GameArchive
 
     /// <summary>Names of the character models that can be loaded.</summary>
     public IReadOnlyList<string> PedNames { get; }
+
+    /// <summary>Names of the drawables (.ydr) that can be loaded as props.</summary>
+    public IReadOnlyList<string> PropNames { get; }
 
     /// <summary>Animation dictionary names without the .ycd extension.</summary>
     public IReadOnlyList<string> AnimationNames { get; }
@@ -41,6 +47,7 @@ public sealed class GameArchive
 
         var animations = new Dictionary<string, RpfResource>(StringComparer.OrdinalIgnoreCase);
         var models = new List<RpfResource>();
+        var props = new Dictionary<string, RpfResource>(StringComparer.OrdinalIgnoreCase);
         // Files from ped directories: path -> resource (later ones override earlier ones).
         var files = new Dictionary<string, RpfResource>(StringComparer.OrdinalIgnoreCase);
         // Archives in update\ override the base ones, so they come last. The mods\ folder is skipped.
@@ -61,6 +68,9 @@ public sealed class GameArchive
                          resource.Name.EndsWith(".ydd", StringComparison.OrdinalIgnoreCase)))
                         files[resource.Folder + "/" + resource.Name] = resource;
 
+                    if (resource.Name.EndsWith(".ydr", StringComparison.OrdinalIgnoreCase))
+                        props[resource.Name[..^4]] = resource;
+
                     if (resource.Name.EndsWith(".ycd", StringComparison.OrdinalIgnoreCase))
                         animations[resource.Name[..^4]] = resource;
                     else if (PedModels.Contains(resource.Name, StringComparer.OrdinalIgnoreCase))
@@ -74,7 +84,7 @@ public sealed class GameArchive
         }
 
         if (animations.Count == 0) throw new InvalidDataException($"No animation files found in {folder}.");
-        return new GameArchive(folder, animations, models, FindPeds(files.Values));
+        return new GameArchive(folder, animations, models, FindPeds(files.Values), props);
     }
 
     /// <summary>A ped is a .yft next to a .ydd of the same name or a directory of components.</summary>
@@ -114,6 +124,8 @@ public sealed class GameArchive
         }
         return PedSource.Build(name, skeleton, drawables);
     }
+
+    public PropModel LoadProp(string name) => PropSource.FromResource(name, _props[name].Open());
 
     public AnimationFile OpenAnimation(string name) =>
         AnimationFile.FromResource(name + ".ycd", _animations[name].Open());

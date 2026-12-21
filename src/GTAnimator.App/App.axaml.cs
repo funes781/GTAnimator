@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using GTAnimator.Core;
 
 namespace GTAnimator.App;
 
@@ -36,8 +37,6 @@ public partial class App : Application
 
     private static async Task StartAsync(IClassicDesktopStyleApplicationLifetime desktop, SplashWindow splash)
     {
-        // There is little to load so far, so the pauses keep the splash screen visible long enough to be seen.
-        // New steps (e.g. indexing game files) go here.
         Settings.Load();
         AppTheme.Apply();
         Loc.LoadSaved();
@@ -59,12 +58,30 @@ public partial class App : Application
             setup.Close();
         }
 
-        var main = new MainWindow();
-        await splash.Step(80, "splash.interface");
-        await splash.Step(100, "splash.ready");
+        var ped = await LoadStartPedAsync(splash);
+        await splash.Step(90, "splash.interface", pause: 50);
+        var main = new MainWindow(ped);
+        await splash.Step(100, "splash.ready", pause: 200);
 
         desktop.MainWindow = main;
         main.Show();
         splash.Close();
+    }
+
+    /// <summary>Reads the game index and the starting character while the splash screen is up.</summary>
+    private static async Task<PedModel?> LoadStartPedAsync(SplashWindow splash)
+    {
+        if (!Core.Game.GtaV.IsInstalledIn(Settings.Current.GtaVPath)) return null;
+        try
+        {
+            await splash.Step(50, "busy.game", pause: 50);
+            var game = await GameLibrary.GtaV();
+            await splash.Step(75, "busy.ped", pause: 50);
+            return await Task.Run(() => MainWindow.LoadStartPed(game));
+        }
+        catch (Exception)
+        {
+            return null; // the main window tries again and shows what is wrong
+        }
     }
 }

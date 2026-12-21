@@ -1,0 +1,42 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="GTAnimator.App.SettingsWindow"
+        Title="{DynamicResource settings.title}"
+        Width="640" Height="480" CanResize="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource PanelBack}">
+  <TabControl TabStripPlacement="Left" Margin="8">
+    <TabItem Header="{DynamicResource settings.interface}">
+      <StackPanel Margin="16" Spacing="6">
+        <TextBlock Classes="muted" Text="{DynamicResource menu.edit.theme}" />
+        <StackPanel x:Name="Themes" Spacing="2" />
+      </StackPanel>
+    </TabItem>
+    <TabItem Header="{DynamicResource menu.edit.language}">
+      <StackPanel x:Name="Languages" Margin="16" Spacing="2" />
+    </TabItem>
+    <TabItem Header="{DynamicResource settings.games}">
+      <StackPanel Margin="16" Spacing="14">
+        <StackPanel Spacing="2">
+          <TextBlock Text="Grand Theft Auto V" FontWeight="SemiBold" />
+          <TextBlock x:Name="GtaPath" Classes="muted" TextWrapping="Wrap" />
+        </StackPanel>
+        <StackPanel Spacing="2">
+          <TextBlock Text="Red Dead Redemption 2" FontWeight="SemiBold" />
+          <TextBlock x:Name="RdrPath" Classes="muted" TextWrapping="Wrap" />
+        </StackPanel>
+        <Button x:Name="ChangePaths" Content="{DynamicResource menu.edit.gamePaths}" />
+      </StackPanel>
+    </TabItem>
+    <TabItem Header="{DynamicResource settings.controls}">
+      <ScrollViewer>
+        <StackPanel Margin="16" Spacing="4">
+          <StackPanel x:Name="Keys" Spacing="4" />
+          <Button x:Name="ResetKeys" Content="{DynamicResource settings.resetKeys}" Margin="0,8,0,8" />
+          <TextBlock Classes="muted" TextWrapping="Wrap" Text="{DynamicResource settings.mouse}" />
+          <TextBlock Classes="muted" TextWrapping="Wrap" Text="{DynamicResource settings.fixedKeys}" />
+        </StackPanel>
+      </ScrollViewer>
+    </TabItem>
+  </TabControl>
+</Window>

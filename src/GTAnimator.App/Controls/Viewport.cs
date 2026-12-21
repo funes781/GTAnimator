@@ -8,12 +8,12 @@ using GTAnimator.Core;
 
 namespace GTAnimator.App.Controls;
 
-/// <summary>3D view: grid, axes, skeleton. Left/middle button: orbit, wheel: zoom, click: select a joint.</summary>
-public sealed class Viewport : Control
+/// <summary>3D view: grid, axes, skeleton. Left/middle button: orbit (with Shift: move), wheel: zoom, click: select a joint.</summary>
+public sealed partial class Viewport : Control
 {
     private const float Near = 0.1f;
-    private IBrush Back = null!, JointFill = null!;
-    private IPen Grid = null!, BonePen = null!, ThinPen = null!;
+    private IBrush Back = null!, FpsText = null!;
+    private IPen Grid = null!;
     private static readonly Color Red = Color.Parse("#B4434E"), Green = Color.Parse("#6E9B2F"), Blue = Color.Parse("#3B74B5");
     private static readonly IPen AxisX = new Pen(new SolidColorBrush(Red), 1.3);
     private static readonly IPen AxisY = new Pen(new SolidColorBrush(Green), 1.3);
@@ -21,6 +21,7 @@ public sealed class Viewport : Control
 
     private EditorState? _state;
     private float _yaw, _pitch, _distance;
+    private Vector2 _pan; // camera shift sideways and up/down, set by Shift + drag
     private bool _showGrid = true, _showBones = true, _dragging;
     private Point _last, _pressed;
     private Point[] _joints = [];
@@ -28,6 +29,9 @@ public sealed class Viewport : Control
     private object? _grounded;
     private Matrix4x4[] _bind = [];
     private float _lift;
+    // Frames drawn since the last reading; the reading is refreshed twice a second.
+    private readonly System.Diagnostics.Stopwatch _fpsClock = new();
+    private int _frames, _fps;
 
     public Viewport()
     {
@@ -43,13 +47,37 @@ public sealed class Viewport : Control
         LoadPalette();
     }
 
+    private bool _showFps;
+
+    /// <summary>The frame counter, on while an animation plays.</summary>
+    public bool ShowFps
+    {
+        get => _showFps;
+        set
+        {
+            if (_showFps == value) return;
+            _showFps = value;
+            (_frames, _fps) = (0, 0);
+            _fpsClock.Restart();
+            if (value) TopLevel.GetTopLevel(this)?.RequestAnimationFrame(NextFrame);
+            InvalidateVisual();
+        }
+    }
+
+    // While counting, the view is redrawn on every screen frame, so it shows how fast it can really draw.
+    private void NextFrame(TimeSpan time)
+    {
+        if (!_showFps || TopLevel.GetTopLevel(this) is not { } top) return;
+        InvalidateVisual();
+        top.RequestAnimationFrame(NextFrame);
+    }
+
     private void LoadPalette()
     {
         Back = Palette.Brush(this, "ViewportBack");
         Grid = new Pen(Palette.Brush(this, "ViewportGrid"));
-        BonePen = new Pen(Palette.Brush(this, "BoneBone"), 4, lineCap: PenLineCap.Round);
-        ThinPen = new Pen(Palette.Brush(this, "BoneThin"), 1.2);
-        JointFill = Palette.Brush(this, "JointFill");
+        LoadSideColors();
+        FpsText = Palette.Brush(this, "MutedText");
     }
 
     public bool ShowGrid
@@ -72,7 +100,8 @@ public sealed class Viewport : Control
 
     public void ResetCamera()
     {
-        (_yaw, _pitch, _distance) = (215, 22, 5);
+        (_yaw, _pitch, _distance) = (35, 22, 5);
+        _pan = default;
         InvalidateVisual();
     }
 
@@ -95,13 +124,19 @@ public sealed class Viewport : Control
 
         DrawCharacter(context);
         DrawGizmo(context);
+        DrawHoverName(context);
+        if (_showFps) DrawFps(context);
     }
 
     private void DrawCharacter(DrawingContext context)
     {
         if (_state?.Skeleton is not { } skeleton)
         {
-            _joints = [];
+            (_joints, _pose) = ([], []);
+            // A prop can be looked at before any skeleton is loaded.
+            _lift = 0;
+            _grounded = null;
+            DrawModels(context, null, []);
             return;
         }
 
@@ -114,28 +149,26 @@ public sealed class Viewport : Control
             _lift = -(model?.Meshes.SelectMany(m => m.Positions).Min(p => p.Z) ?? _bind.Min(m => m.Translation.Z));
         }
 
-        var pose = skeleton.World(_state.Clip, _state.Frame);
-        _joints = pose.Select(m => Project(ToCamera(m.Translation + new Vector3(0, 0, _lift)))).ToArray();
+        var pose = _pose = skeleton.World(_state.Clip, _state.Frame);
+        var inCamera = pose.Select(m => ToCamera(m.Translation + new Vector3(0, 0, _lift))).ToArray();
+        _joints = inCamera.Select(Project).ToArray();
+        _depths = inCamera.Select(p => p.Z).ToArray();
 
+        Matrix4x4[] bones = [];
         if (model is not null)
         {
-            var bones = new Matrix4x4[pose.Length];
+            bones = new Matrix4x4[pose.Length];
             for (var i = 0; i < pose.Length; i++)
             {
                 Matrix4x4.Invert(_bind[i], out var inverse);
                 bones[i] = inverse * pose[i];
             }
-            var scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
-            var size = PixelSize.FromSize(Bounds.Size, scale);
-            if (size.Width > 0 && size.Height > 0)
-            {
-                var focal = (float)(Math.Min(Bounds.Width, Bounds.Height) * 1.6 * scale);
-                var image = _renderer.Render(model, bones, Camera(), size, focal);
-                context.DrawImage(image, new Rect(Bounds.Size));
-            }
         }
+        DrawModels(context, model, bones);
 
-        if (_showBones) DrawBones(context, skeleton, model is not null);
+        if (_showBones || _editBones) DrawBones(context, skeleton, model is not null);
+        if (_moveBones) DrawArrows(context);
+        else DrawRings(context);
     }
 
     /// <summary>The same transform as ToCamera, as a matrix for the rasterizer.</summary>
@@ -147,20 +180,19 @@ public sealed class Viewport : Control
         return new Matrix4x4(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, origin.X, origin.Y, origin.Z, 1);
     }
 
-    /// <summary>Bones are thinner over a model so they do not hide it.</summary>
-    private void DrawBones(DrawingContext context, Skeleton skeleton, bool thin)
+    /// <summary>Frames per second in the bottom right corner.</summary>
+    private void DrawFps(DrawingContext context)
     {
-        var radius = thin ? 2 : 4;
-        for (var i = 0; i < skeleton.Bones.Count; i++)
+        _frames++;
+        var seconds = _fpsClock.Elapsed.TotalSeconds;
+        if (seconds >= 0.5)
         {
-            var parent = skeleton.Bones[i].Parent;
-            if (parent >= 0)
-                context.DrawLine(parent == _state!.SelectedBone ? SelectedPen : thin ? ThinPen : BonePen,
-                    _joints[parent], _joints[i]);
+            (_fps, _frames) = ((int)Math.Round(_frames / seconds), 0);
+            _fpsClock.Restart();
         }
-        for (var i = 0; i < _joints.Length; i++)
-            context.DrawEllipse(i == _state!.SelectedBone ? Brushes.Orange : JointFill, null, _joints[i],
-                radius, radius);
+        var text = new FormattedText($"{_fps} FPS", CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+            Typeface.Default, 11, FpsText);
+        context.DrawText(text, new Point(Bounds.Width - text.Width - 10, Bounds.Height - text.Height - 8));
     }
 
     /// <summary>Axis orientation indicator in the top right corner.</summary>
@@ -195,7 +227,7 @@ public sealed class Viewport : Control
     private Vector3 ToCamera(Vector3 world)
     {
         var (x, depth, up) = Rotate(world - new Vector3(0, 0, 0.9f));
-        return new Vector3(x, up, depth + _distance);
+        return new Vector3(x + _pan.X, up + _pan.Y, depth + _distance);
     }
 
     private Point Project(Vector3 camera)
@@ -220,6 +252,12 @@ public sealed class Viewport : Control
         var properties = e.GetCurrentPoint(this).Properties;
         if (!properties.IsLeftButtonPressed && !properties.IsMiddleButtonPressed) return;
         _last = _pressed = e.GetPosition(this);
+        // With Ctrl the click only selects, even on top of a ring or an arrow.
+        if (properties.IsLeftButtonPressed && !e.KeyModifiers.HasFlag(KeyModifiers.Control) && (_moveBones ? TryGrabArrow(_pressed) : TryGrabRing(_pressed)))
+        {
+            e.Pointer.Capture(this);
+            return;
+        }
         _dragging = true;
         e.Pointer.Capture(this);
     }
@@ -227,8 +265,28 @@ public sealed class Viewport : Control
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
-        if (!_dragging) return;
+        if (_ring >= 0)
+        {
+            if (_moveBones) DragArrow(e.GetPosition(this));
+            else DragRing(e.GetPosition(this));
+            return;
+        }
+        if (!_dragging)
+        {
+            Hover(e.GetPosition(this));
+            return;
+        }
+        _hover = -1;
         var now = e.GetPosition(this);
+        if (e.KeyModifiers.HasFlag(KeyModifiers.Shift))
+        {
+            // The point under the cursor follows it (at the distance of the orbit center).
+            var scale = (float)(Math.Min(Bounds.Width, Bounds.Height) * 1.6) / _distance;
+            _pan += new Vector2((float)(now.X - _last.X), (float)(_last.Y - now.Y)) / scale;
+            _last = now;
+            InvalidateVisual();
+            return;
+        }
         _yaw -= (float)(now.X - _last.X) * 0.5f;
         _pitch = Math.Clamp(_pitch + (float)(now.Y - _last.Y) * 0.4f, -85, 85);
         _last = now;
@@ -238,14 +296,22 @@ public sealed class Viewport : Control
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
+        if (_ring >= 0)
+        {
+            ReleaseRing();
+            e.Pointer.Capture(null);
+            return;
+        }
         if (!_dragging) return;
         _dragging = false;
         e.Pointer.Capture(null);
 
         var at = e.GetPosition(this);
-        if (Distance(at, _pressed) > 4 || _joints.Length == 0) return;
-        var nearest = Enumerable.Range(0, _joints.Length).MinBy(i => Distance(_joints[i], at));
-        if (Distance(_joints[nearest], at) < 14) _state?.Select(nearest);
+        if (Distance(at, _pressed) > 4) return;
+        var bone = Pick(at);
+        if (bone < 0) return;
+        if (e.KeyModifiers.HasFlag(KeyModifiers.Control)) _state?.Toggle(bone);
+        else _state?.Select(bone);
     }
 
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)

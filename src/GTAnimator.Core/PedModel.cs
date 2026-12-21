@@ -27,3 +27,6 @@ public sealed record Mesh(Vector3[] Positions, Vector3[] Normals, int[] Bones, f
 }
 
 public sealed record PedModel(string Name, Skeleton Skeleton, IReadOnlyList<Mesh> Meshes);
+
+/// <summary>A static object of the game, in its own space (Z up).</summary>
+public sealed record PropModel(string Name, IReadOnlyList<Mesh> Meshes);

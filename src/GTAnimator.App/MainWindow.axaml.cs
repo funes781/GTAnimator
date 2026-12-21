@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Numerics;
 using Avalonia.Platform.Storage;
+using GTAnimator.App.Controls;
 using GTAnimator.Automation;
 using GTAnimator.Core;
 using GTAnimator.Formats;
@@ -8,6 +9,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
+using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
 using Avalonia.Threading;
 
@@ -20,27 +22,38 @@ public partial class MainWindow : Window
     private readonly Stopwatch _clock = new();
     private readonly Dictionary<int, TreeViewItem> _items = new();
     private bool _refreshing;
+    private bool _syncingTree;
     private bool _busy;
     private AnimationFile? _file;
+    private string? _projectPath;
     private Skeleton? _ped;
     private PedModel? _model;
 
-    public MainWindow()
+    private const string StartPed = "mp_m_freemode_01";
+
+    public MainWindow() : this(null) { }
+
+    public MainWindow(PedModel? startPed)
     {
         InitializeComponent();
         DarkTitleBar.Apply(this);
         View.Attach(_state);
+        View.PosingStarted += () =>
+        {
+            if (_timer.IsEnabled) TogglePlay();
+        };
+        ObjectMode.Click += (_, _) => SetEditMode(false);
+        EditMode.Click += (_, _) => SetEditMode(true);
         Tracks.Attach(_state);
-        BuildLanguageMenu();
-        BuildThemeMenu();
         Title = AppInfo.Title;
         TitleBar.PointerPressed += OnTitleBarPressed;
 
         _state.Changed += Refresh;
-        _state.SelectionChanged += () => Bones.SelectedItem = _items.GetValueOrDefault(_state.SelectedBone);
+        _state.SelectionChanged += ShowSelectionInTree;
         Bones.SelectionChanged += (_, _) =>
         {
-            if (Bones.SelectedItem is TreeViewItem { Tag: int bone }) _state.Select(bone);
+            if (!_syncingTree)
+                _state.SetSelection(Bones.SelectedItems!.OfType<TreeViewItem>().Select(item => (int)item.Tag!).ToList());
         };
 
         foreach (var box in new[] { RotationX, RotationY, RotationZ })
@@ -51,10 +64,27 @@ public partial class MainWindow : Window
                         (float)(RotationZ.Value ?? 0)));
             };
 
+        foreach (var box in new[] { PositionX, PositionY, PositionZ })
+            box.ValueChanged += (_, _) =>
+            {
+                if (!_refreshing)
+                    WritePosition(new Vector3((float)(PositionX.Value ?? 0), (float)(PositionY.Value ?? 0),
+                        (float)(PositionZ.Value ?? 0)));
+            };
+
+        RotateTool.Click += (_, _) => SetBoneTool(false);
+        MoveTool.Click += (_, _) => SetBoneTool(true);
         PickPed.Click += async (_, _) => await PickPedFromGame();
         ImportPed.Click += async (_, _) => await ImportPedFromDisk();
         RemovePed.Click += (_, _) => UsePed(null);
+        PickProp.Click += async (_, _) => await PickPropFromGame();
+        ImportProp.Click += async (_, _) => await ImportPropFromDisk();
+        RemoveProp.Click += (_, _) => UseProp(null);
+        PropRightHand.Click += (_, _) => View.PropPlace = PropPlace.RightHand;
+        PropLeftHand.Click += (_, _) => View.PropPlace = PropPlace.LeftHand;
+        PropGround.Click += (_, _) => View.PropPlace = PropPlace.Ground;
         ShowBones.Click += (_, _) => View.ShowBones = ShowBones.IsChecked;
+        ShowHelpers.Click += (_, _) => View.ShowHelpers = ShowHelpers.IsChecked;
         OpenFile.Click += async (_, _) => await OpenFromDisk();
         SearchGame.Click += async (_, _) => await SearchInGame();
         Clips.SelectionChanged += (_, _) =>
@@ -63,13 +93,20 @@ public partial class MainWindow : Window
             ShowClip(name);
             View.Focus();
         };
+        Save.Click += async (_, _) => await SaveProject();
+        SaveAs.Click += async (_, _) => await SaveProjectAs();
         Exit.Click += (_, _) => Close();
         AddKey.Click += (_, _) => InsertKey();
         RemoveKey.Click += (_, _) => DeleteKey();
-        GamePaths.Click += async (_, _) =>
+        Undo.Click += (_, _) => _state.Undo();
+        Redo.Click += (_, _) => _state.Redo();
+        OpenSettings.Click += async (_, _) =>
         {
-            await new SetupWindow(firstRun: false).ShowDialog(this);
-            GameLibrary.Preload();
+            await new SettingsWindow().ShowDialog(this);
+            // Language or shortcuts may have changed.
+            UpdatePlayButton();
+            ApplyKeyLabels();
+            View.Focus();
         };
         ShowProperties.Click += (_, _) => UpdatePanels();
         ShowTimeline.Click += (_, _) => UpdatePanels();
@@ -95,10 +132,28 @@ public partial class MainWindow : Window
         {
             View.Focus();
             GameLibrary.Preload();
+            // Normally the splash screen has loaded it already.
+            if (_model is null) _ = RetryStartPed();
             StartControl();
         };
         UpdatePlayButton();
         Refresh();
+        ApplyKeyLabels();
+        if (startPed is not null) UsePed(startPed);
+    }
+
+    /// <summary>The freemode character is put on the scene at start, so there is something to animate right away.</summary>
+    internal static PedModel? LoadStartPed(GameArchive game) =>
+        game.PedNames.Contains(StartPed, StringComparer.OrdinalIgnoreCase) ? game.LoadPed(StartPed) : null;
+
+    private async Task RetryStartPed()
+    {
+        if (!Core.Game.GtaV.IsInstalledIn(Settings.Current.GtaVPath)) return;
+        await Run("busy.ped", async () =>
+        {
+            var game = await GameLibrary.GtaV();
+            if (await Task.Run(() => LoadStartPed(game)) is { } ped) UsePed(ped);
+        });
     }
 
     private async Task PickPedFromGame()
@@ -145,6 +200,36 @@ public partial class MainWindow : Window
         Display(clip);
     }
 
+    private async Task PickPropFromGame()
+    {
+        if (_busy) return;
+        GameArchive? game = null;
+        if (!await Run("busy.game", async () => game = await GameLibrary.GtaV())) return;
+        var name = await new SearchWindow(game!.PropNames, "prop.title", "prop.hint").ShowDialog<string?>(this);
+        if (name is not null) await LoadProp(() => game.LoadProp(name));
+        View.Focus();
+    }
+
+    private async Task ImportPropFromDisk()
+    {
+        if (_busy) return;
+        var picked = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = Loc.T("prop.importTitle"),
+            FileTypeFilter = [new FilePickerFileType("GTA V prop") { Patterns = ["*.ydr", "*.ydr.xml"] }],
+        });
+        if (picked.Count == 0 || picked[0].TryGetLocalPath() is not { } path) return;
+        await LoadProp(() => PropSource.FromFile(path));
+    }
+
+    private Task LoadProp(Func<PropModel> load) => Run("busy.prop", async () => UseProp(await Task.Run(load)));
+
+    private void UseProp(PropModel? prop)
+    {
+        View.Prop = prop;
+        RemoveProp.IsEnabled = prop is not null;
+    }
+
     private async Task OpenFromDisk()
     {
         if (_busy) return;
@@ -154,9 +239,78 @@ public partial class MainWindow : Window
         });
         if (picked.Count == 0 || picked[0].TryGetLocalPath() is not { } path) return;
         if (path.EndsWith(Project.Extension, StringComparison.OrdinalIgnoreCase))
-            await Run("busy.animation", () => Project.Load(new AppWorld(this), path));
+            await OpenProject(path);
         else
             await LoadAnimation(_ => AnimationFile.Open(path));
+    }
+
+    private async Task OpenProject(string path)
+    {
+        // Loading a project may load a ped, which shows its own progress bar, so no Run() around it.
+        try
+        {
+            await Project.Load(new AppWorld(this), path);
+            _ped = _state.Skeleton;
+            ForgetAnimationFile();
+            Display(_state.Clip);
+            UseProjectPath(path);
+        }
+        catch (Exception e)
+        {
+            await ShowMessage(Loc.T("error.title"), e.Message);
+        }
+    }
+
+    /// <summary>Writes to the project file in use; without one, asks for it.</summary>
+    private async Task SaveProject()
+    {
+        if (_projectPath is null) await SaveProjectAs();
+        else await WriteProject(_projectPath);
+    }
+
+    private async Task SaveProjectAs()
+    {
+        if (_busy || _state.Skeleton is null) return;
+        var name = _state.Clip.Name.Length > 0 ? _state.Clip.Name : "animation";
+        var picked = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            SuggestedFileName = name + Project.Extension,
+            FileTypeChoices = [new FilePickerFileType("GTAnimator") { Patterns = ["*" + Project.Extension] }],
+        });
+        if (picked?.TryGetLocalPath() is not { } path) return;
+        if (!path.EndsWith(Project.Extension, StringComparison.OrdinalIgnoreCase))
+        {
+            if (path.EndsWith(".json", StringComparison.OrdinalIgnoreCase)) path = path[..^5];
+            path += Project.Extension;
+        }
+        await WriteProject(path);
+    }
+
+    private async Task WriteProject(string path)
+    {
+        if (_busy || _state.Skeleton is null) return;
+        try
+        {
+            Project.Save(new AppWorld(this), path);
+            UseProjectPath(path);
+        }
+        catch (Exception e)
+        {
+            await ShowMessage(Loc.T("error.title"), e.Message);
+        }
+    }
+
+    private void UseProjectPath(string path)
+    {
+        _projectPath = path;
+        Title = $"{AppInfo.Title} – {Path.GetFileName(path)}";
+    }
+
+    /// <summary>The clip no longer comes from the opened animation dictionary.</summary>
+    private void ForgetAnimationFile()
+    {
+        _file = null;
+        Clips.IsVisible = false;
     }
 
     private async Task SearchInGame()
@@ -196,6 +350,7 @@ public partial class MainWindow : Window
         });
 
         (_file, _ped) = (file, ped);
+        _projectPath = null;
         _refreshing = true;
         Clips.ItemsSource = file.Clips;
         Clips.SelectedItem = name;
@@ -255,26 +410,32 @@ public partial class MainWindow : Window
 
         for (var i = 0; i < bones.Count; i++)
         {
-            var item = new TreeViewItem { Header = bones[i].Name, Tag = i };
+            var label = new TextBlock { Text = bones[i].Name };
+            ColorBySide(label, bones[i].Name);
+            var item = new TreeViewItem { Header = label, Tag = i };
             _items[i] = item;
             if (bones[i].Parent < 0) Bones.Items.Add(item);
             else _items[bones[i].Parent].Items.Add(item);
         }
     }
 
-    private void BuildLanguageMenu()
+
+    private static void ColorBySide(TextBlock text, string bone)
     {
-        foreach (var (code, name) in Loc.Available())
-        {
-            var item = new MenuItem { Header = name, ToggleType = MenuItemToggleType.Radio, IsChecked = code == Loc.Current };
-            item.Click += (_, _) =>
-            {
-                Loc.Load(code);
-                Loc.Save();
-                UpdatePlayButton();
-            };
-            Languages.Items.Add(item);
-        }
+        if (BoneSide.Resource(bone) is { } key) text[!TextBlock.ForegroundProperty] = new DynamicResourceExtension(key);
+        else text.ClearValue(TextBlock.ForegroundProperty);
+    }
+
+    private void ShowSelectionInTree()
+    {
+        if (_syncingTree) return;
+        var wanted = _state.Selection.Where(_items.ContainsKey).Select(bone => _items[bone]).ToList();
+        // A change made in the tree itself is already there; rebuilding it would lose the Shift + click anchor.
+        if (Bones.SelectedItems!.Cast<object>().ToHashSet().SetEquals(wanted)) return;
+        _syncingTree = true;
+        Bones.SelectedItems.Clear();
+        foreach (var item in wanted) Bones.SelectedItems.Add(item);
+        _syncingTree = false;
     }
 
     private void Refresh()
@@ -286,39 +447,101 @@ public partial class MainWindow : Window
         NoSelection.IsVisible = !selected;
         if (selected)
         {
-            var rotation = Angles.FromQuaternion(Rotation(bone, _state.Frame));
+            var rotation = Angles.FromQuaternion(_state.RotationOf(bone));
             BoneName.Text = _state.Skeleton!.Bones[bone].Name;
+            ColorBySide(BoneName, BoneName.Text);
+            if (_state.Selection.Count > 1) BoneName.Text += $"  +{_state.Selection.Count - 1}";
             RotationX.Value = (decimal)MathF.Round(rotation.X, 1);
             RotationY.Value = (decimal)MathF.Round(rotation.Y, 1);
             RotationZ.Value = (decimal)MathF.Round(rotation.Z, 1);
+            var rest = _state.Skeleton.Bones[bone].Offset;
+            var shift = (_state.Clip.Position(bone, _state.Frame) ?? rest) - rest;
+            PositionX.Value = (decimal)MathF.Round(shift.X, 3);
+            PositionY.Value = (decimal)MathF.Round(shift.Y, 3);
+            PositionZ.Value = (decimal)MathF.Round(shift.Z, 3);
         }
         AddKey.IsEnabled = selected;
-        RemoveKey.IsEnabled = selected && _state.Clip.HasKey(bone, _state.CurrentFrame);
+        RemoveKey.IsEnabled = _state.Selection.Any(b => _state.Clip.HasKey(b, _state.CurrentFrame));
         FrameText.Text = $"{_state.CurrentFrame} / {_state.Clip.FrameCount - 1}";
         _refreshing = false;
     }
 
-    private Quaternion Rotation(int bone, float frame) =>
-        _state.Clip.Rotation(bone, frame) ?? _state.Skeleton!.Bones[bone].Rotation;
-
     private void InsertKey()
     {
-        if (_state.SelectedBone >= 0)
-            WriteKey(Angles.FromQuaternion(Rotation(_state.SelectedBone, _state.CurrentFrame)));
+        if (_state.SelectedBone < 0) return;
+        var frame = _state.CurrentFrame;
+        _state.BeginEdit();
+        foreach (var bone in _state.Selection)
+        {
+            if (_state.Clip.Position(bone, frame) is { } position) _state.Clip.SetPosition(bone, frame, position);
+            _state.Clip.SetRotation(bone, frame, _state.RotationOf(bone));
+        }
+        _state.CommitEdit();
+        _state.Seek(frame);
     }
 
+    /// <summary>The fields show the last clicked bone; the other selected ones turn by the same amount.</summary>
     private void WriteKey(Vector3 rotation)
     {
-        var frame = _state.CurrentFrame;
-        _state.Clip.SetRotation(_state.SelectedBone, frame, Angles.ToQuaternion(rotation));
+        var (primary, frame) = (_state.SelectedBone, _state.CurrentFrame);
+        var target = Angles.ToQuaternion(rotation);
+        var turn = Quaternion.Concatenate(target, Quaternion.Inverse(_state.RotationOf(primary)));
+        _state.BeginEdit();
+        foreach (var bone in _state.Selection)
+            _state.Clip.SetRotation(bone, frame, bone == primary ? target
+                : Quaternion.Normalize(Quaternion.Concatenate(turn, _state.RotationOf(bone))));
+        _state.CommitEdit();
         _state.Seek(frame);
     }
 
     private void DeleteKey()
     {
         if (_state.SelectedBone < 0) return;
-        _state.Clip.RemoveKey(_state.SelectedBone, _state.CurrentFrame);
+        _state.BeginEdit();
+        foreach (var bone in _state.Selection) _state.Clip.RemoveKey(bone, _state.CurrentFrame);
+        _state.CommitEdit();
         _state.NotifyEdited();
+    }
+
+    /// <summary>Object mode only views the character; edit mode shows the rings that rotate bones.</summary>
+    private void SetEditMode(bool edit)
+    {
+        (ObjectMode.IsChecked, EditMode.IsChecked) = (!edit, edit);
+        if (edit && _timer.IsEnabled) TogglePlay();
+        View.EditBones = edit;
+        BoneTools.IsVisible = edit;
+    }
+
+    /// <summary>Menu gestures and tool tips show the keys the user has chosen.</summary>
+    private void ApplyKeyLabels()
+    {
+        AddKey.InputGesture = new KeyGesture(KeyMap.Get("insertKey"));
+        RemoveKey.InputGesture = new KeyGesture(KeyMap.Get("deleteKey"));
+        ResetCamera.InputGesture = new KeyGesture(KeyMap.Get("resetCamera"));
+        FullScreen.InputGesture = new KeyGesture(KeyMap.Get("fullScreen"));
+        ToolTip.SetTip(RotateTool, $"{Loc.T("tool.rotate")} ({KeyMap.Get("rotate")})");
+        ToolTip.SetTip(MoveTool, $"{Loc.T("tool.move")} ({KeyMap.Get("move")})");
+    }
+
+    private void SetBoneTool(bool move)
+    {
+        (RotateTool.IsChecked, MoveTool.IsChecked) = (!move, move);
+        View.MoveBones = move;
+    }
+
+    /// <summary>The fields show the shift from the rest pose; the clip stores the whole position.</summary>
+    private void WritePosition(Vector3 shift)
+    {
+        var (primary, frame) = (_state.SelectedBone, _state.CurrentFrame);
+        var target = _state.Skeleton!.Bones[primary].Offset + shift;
+        var change = target - _state.PositionOf(primary);
+        _state.BeginEdit();
+        _state.Clip.SetPosition(primary, frame, target);
+        // The other selected bones move by the same amount; those hanging on a selected one go along anyway.
+        foreach (var bone in _state.TopSelection.Where(b => b != primary).ToList())
+            _state.Clip.SetPosition(bone, frame, _state.PositionOf(bone) + change);
+        _state.CommitEdit();
+        _state.Seek(frame);
     }
 
     private void TogglePlay()
@@ -340,6 +563,7 @@ public partial class MainWindow : Window
     {
         PlayIcon.Data = (Geometry)this.FindResource(_timer.IsEnabled ? "IconPause" : "IconPlay")!;
         ToolTip.SetTip(Play, Loc.T(_timer.IsEnabled ? "timeline.pause" : "timeline.play"));
+        View.ShowFps = _timer.IsEnabled;
     }
 
     private void UpdatePanels()
@@ -376,7 +600,14 @@ public partial class MainWindow : Window
     private void OnShortcut(object? sender, KeyEventArgs e)
     {
         // Text fields and open menus handle their own keys.
-        if (e.Source is TextBox or ComboBox or ComboBoxItem || MainMenu.IsOpen) return;
+        if (MainMenu.IsOpen) return;
+        if (e.Key == Key.S && e.KeyModifiers.HasFlag(KeyModifiers.Control))
+        {
+            _ = e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? SaveProjectAs() : SaveProject();
+            e.Handled = true;
+            return;
+        }
+        if (e.Source is TextBox or ComboBox or ComboBoxItem) return;
         if (e.KeyModifiers == KeyModifiers.Control && e.Key == Key.P)
         {
             _ = PickPedFromGame();
@@ -390,17 +621,28 @@ public partial class MainWindow : Window
             return;
         }
 
-        switch (e.Key)
+        if (e.KeyModifiers.HasFlag(KeyModifiers.Control) && e.Key is Key.Z or Key.Y)
         {
-            case Key.Space: TogglePlay(); break;
-            case Key.Left: _state.Seek(_state.CurrentFrame - 1); break;
-            case Key.Right: _state.Seek(_state.CurrentFrame + 1); break;
-            case Key.Home: View.ResetCamera(); break;
-            case Key.K: InsertKey(); break;
-            case Key.Delete: DeleteKey(); break;
+            // Ctrl+Z undoes; Ctrl+Y and Ctrl+Shift+Z redo.
+            if (e.Key == Key.Y || e.KeyModifiers.HasFlag(KeyModifiers.Shift)) _state.Redo();
+            else _state.Undo();
+            e.Handled = true;
+            return;
+        }
+
+        switch (KeyMap.Find(e.Key))
+        {
+            case "play": TogglePlay(); break;
+            case "previousFrame": _state.Seek(_state.CurrentFrame - 1); break;
+            case "nextFrame": _state.Seek(_state.CurrentFrame + 1); break;
+            case "resetCamera": View.ResetCamera(); break;
+            case "insertKey": InsertKey(); break;
+            case "deleteKey": DeleteKey(); break;
+            case "move" when View.EditBones: SetBoneTool(true); break;
+            case "rotate" when View.EditBones: SetBoneTool(false); break;
+            case "fullScreen": ToggleFullScreen(); break;
             // Up/down only walk the bone tree; outside it they must not move focus to the menu.
-            case Key.Up or Key.Down when e.Source is not TreeViewItem: break;
-            case Key.F11: ToggleFullScreen(); break;
+            case null when e.Key is Key.Up or Key.Down && e.Source is not TreeViewItem: break;
             default: return;
         }
         e.Handled = true;

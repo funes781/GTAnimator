@@ -7,7 +7,7 @@ namespace GTAnimator.Formats.Gta;
 /// <summary>A named model (e.g. "head_000_r") and its highest detail meshes.</summary>
 internal sealed record DrawableData(string Name, List<Mesh> Meshes);
 
-/// <summary>Reads meshes from .ydd / .yft (binary and XML). Bone numbers are translated through fileToBone.</summary>
+/// <summary>Reads meshes from .ydr / .ydd / .yft (binary and XML). Bone numbers are translated through fileToBone.</summary>
 internal static class Drawables
 {
     /// <summary>Model dictionary (.ydd).</summary>
@@ -22,6 +22,9 @@ internal static class Drawables
         }
         return result;
     }
+
+    /// <summary>A lone model (.ydr): the resource starts with it.</summary>
+    public static DrawableData Single(Resource r) => Read(r, 0, [], null);
 
     /// <summary>The model embedded in a .yft, if any.</summary>
     public static List<DrawableData> Fragment(Resource r, int[] fileToBone)

@@ -15,9 +15,9 @@ public sealed class AnimationClip(string name, int frameCount, int framesPerSeco
     public IEnumerable<int> AnimatedBones => _rotations.Keys.Union(_positions.Keys).Order();
 
     public IList<int> KeyFrames(int bone) =>
-        _rotations.TryGetValue(bone, out var rotations) ? rotations.Keys
-        : _positions.TryGetValue(bone, out var positions) ? positions.Keys
-        : [];
+        _rotations.TryGetValue(bone, out var rotations)
+            ? _positions.TryGetValue(bone, out var both) ? rotations.Keys.Union(both.Keys).Order().ToList() : rotations.Keys
+            : _positions.TryGetValue(bone, out var positions) ? positions.Keys : [];
 
     /// <summary>A copy of the clip with bones renumbered for another skeleton; bones without a match are dropped.</summary>
     public AnimationClip Remap(Skeleton from, Skeleton to)
@@ -39,6 +39,12 @@ public sealed class AnimationClip(string name, int frameCount, int framesPerSeco
     public IReadOnlyList<KeyValuePair<int, Vector3>> PositionKeys(int bone) =>
         _positions.TryGetValue(bone, out var track) ? track.ToList() : [];
 
+    /// <summary>Whether both clips have exactly the same keys.</summary>
+    public bool SameKeys(AnimationClip other) => Same(_rotations, other._rotations) && Same(_positions, other._positions);
+
+    private static bool Same<T>(Dictionary<int, SortedList<int, T>> a, Dictionary<int, SortedList<int, T>> b) =>
+        a.Count == b.Count && a.All(t => b.TryGetValue(t.Key, out var other) && t.Value.SequenceEqual(other));
+
     /// <summary>An independent copy: editing it leaves this clip untouched.</summary>
     public AnimationClip Clone()
     {
@@ -49,7 +55,8 @@ public sealed class AnimationClip(string name, int frameCount, int framesPerSeco
     }
 
     public bool HasKey(int bone, int frame) =>
-        _rotations.TryGetValue(bone, out var track) && track.ContainsKey(frame);
+        _rotations.TryGetValue(bone, out var rotations) && rotations.ContainsKey(frame) ||
+        _positions.TryGetValue(bone, out var positions) && positions.ContainsKey(frame);
 
     public void SetRotation(int bone, int frame, Quaternion rotation) => Set(_rotations, bone, frame, rotation);
 
@@ -57,8 +64,10 @@ public sealed class AnimationClip(string name, int frameCount, int framesPerSeco
 
     public void RemoveKey(int bone, int frame)
     {
-        if (_rotations.TryGetValue(bone, out var track) && track.Remove(frame) && track.Count == 0)
+        if (_rotations.TryGetValue(bone, out var rotations) && rotations.Remove(frame) && rotations.Count == 0)
             _rotations.Remove(bone);
+        if (_positions.TryGetValue(bone, out var positions) && positions.Remove(frame) && positions.Count == 0)
+            _positions.Remove(bone);
     }
 
     /// <summary>Null when the bone has no rotation keys (the rest pose applies).</summary>

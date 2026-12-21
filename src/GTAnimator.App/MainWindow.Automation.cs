@@ -24,7 +24,20 @@ public partial class MainWindow
     {
         // Playback moves the playhead; tools that default to "the current frame" need it to stand still.
         if (_timer.IsEnabled) TogglePlay();
-        return await _tools!.Call(name, arguments);
+        // Edits made by an agent can be undone with Ctrl+Z too.
+        _state.BeginEdit();
+        try
+        {
+            var result = await _tools!.Call(name, arguments);
+            // Ctrl+S has to write to the project the agent is working with, not to an older one.
+            if (name is "save_project" or "load_project" && arguments?["path"]?.GetValue<string>() is { } path)
+                UseProjectPath(Path.GetFullPath(path));
+            return result;
+        }
+        finally
+        {
+            _state.CommitEdit();
+        }
     });
 
     /// <summary>A long operation started by a tool: same progress bar, but errors go back to the caller.</summary>
@@ -69,9 +82,9 @@ public partial class MainWindow
     private Task AutoNewAnimation(string name, int frames, int framesPerSecond) => Automate("busy.animation", async () =>
     {
         _ped ??= _state.Skeleton ?? (await GameLibrary.GtaV()).PedSkeleton();
-        _file = null;
-        Clips.IsVisible = false;
-        Title = "GTAnimator";
+        ForgetAnimationFile();
+        _projectPath = null;
+        Title = AppInfo.Title;
         Display(new AnimationClip(name, frames, framesPerSecond));
     });
 
