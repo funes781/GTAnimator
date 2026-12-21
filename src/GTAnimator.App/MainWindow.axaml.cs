@@ -39,8 +39,6 @@ public partial class MainWindow : Window
         ObjectMode.Click += (_, _) => SetEditMode(false);
         EditMode.Click += (_, _) => SetEditMode(true);
         Tracks.Attach(_state);
-        BuildLanguageMenu();
-        BuildThemeMenu();
         Title = AppInfo.Title;
         TitleBar.PointerPressed += OnTitleBarPressed;
 
@@ -59,6 +57,16 @@ public partial class MainWindow : Window
                         (float)(RotationZ.Value ?? 0)));
             };
 
+        foreach (var box in new[] { PositionX, PositionY, PositionZ })
+            box.ValueChanged += (_, _) =>
+            {
+                if (!_refreshing)
+                    WritePosition(new Vector3((float)(PositionX.Value ?? 0), (float)(PositionY.Value ?? 0),
+                        (float)(PositionZ.Value ?? 0)));
+            };
+
+        RotateTool.Click += (_, _) => SetBoneTool(false);
+        MoveTool.Click += (_, _) => SetBoneTool(true);
         PickPed.Click += async (_, _) => await PickPedFromGame();
         ImportPed.Click += async (_, _) => await ImportPedFromDisk();
         RemovePed.Click += (_, _) => UsePed(null);
@@ -77,10 +85,13 @@ public partial class MainWindow : Window
         RemoveKey.Click += (_, _) => DeleteKey();
         Undo.Click += (_, _) => _state.Undo();
         Redo.Click += (_, _) => _state.Redo();
-        GamePaths.Click += async (_, _) =>
+        OpenSettings.Click += async (_, _) =>
         {
-            await new SetupWindow(firstRun: false).ShowDialog(this);
-            GameLibrary.Preload();
+            await new SettingsWindow().ShowDialog(this);
+            // Language or shortcuts may have changed.
+            UpdatePlayButton();
+            ApplyKeyLabels();
+            View.Focus();
         };
         ShowProperties.Click += (_, _) => UpdatePanels();
         ShowTimeline.Click += (_, _) => UpdatePanels();
@@ -111,6 +122,7 @@ public partial class MainWindow : Window
         };
         UpdatePlayButton();
         Refresh();
+        ApplyKeyLabels();
     }
 
     /// <summary>The freemode character is put on the scene at start, so there is something to animate right away.</summary>
@@ -286,20 +298,6 @@ public partial class MainWindow : Window
         }
     }
 
-    private void BuildLanguageMenu()
-    {
-        foreach (var (code, name) in Loc.Available())
-        {
-            var item = new MenuItem { Header = name, ToggleType = MenuItemToggleType.Radio, IsChecked = code == Loc.Current };
-            item.Click += (_, _) =>
-            {
-                Loc.Load(code);
-                Loc.Save();
-                UpdatePlayButton();
-            };
-            Languages.Items.Add(item);
-        }
-    }
 
     private void Refresh()
     {
@@ -315,6 +313,11 @@ public partial class MainWindow : Window
             RotationX.Value = (decimal)MathF.Round(rotation.X, 1);
             RotationY.Value = (decimal)MathF.Round(rotation.Y, 1);
             RotationZ.Value = (decimal)MathF.Round(rotation.Z, 1);
+            var rest = _state.Skeleton.Bones[bone].Offset;
+            var shift = (_state.Clip.Position(bone, _state.Frame) ?? rest) - rest;
+            PositionX.Value = (decimal)MathF.Round(shift.X, 3);
+            PositionY.Value = (decimal)MathF.Round(shift.Y, 3);
+            PositionZ.Value = (decimal)MathF.Round(shift.Z, 3);
         }
         AddKey.IsEnabled = selected;
         RemoveKey.IsEnabled = selected && _state.Clip.HasKey(bone, _state.CurrentFrame);
@@ -327,8 +330,11 @@ public partial class MainWindow : Window
 
     private void InsertKey()
     {
-        if (_state.SelectedBone >= 0)
-            WriteKey(Angles.FromQuaternion(Rotation(_state.SelectedBone, _state.CurrentFrame)));
+        var (bone, frame) = (_state.SelectedBone, _state.CurrentFrame);
+        if (bone < 0) return;
+        _state.BeginEdit();
+        if (_state.Clip.Position(bone, frame) is { } position) _state.Clip.SetPosition(bone, frame, position);
+        WriteKey(Angles.FromQuaternion(Rotation(bone, frame)));
     }
 
     private void WriteKey(Vector3 rotation)
@@ -355,6 +361,34 @@ public partial class MainWindow : Window
         (ObjectMode.IsChecked, EditMode.IsChecked) = (!edit, edit);
         if (edit && _timer.IsEnabled) TogglePlay();
         View.EditBones = edit;
+        BoneTools.IsVisible = edit;
+    }
+
+    /// <summary>Menu gestures and tool tips show the keys the user has chosen.</summary>
+    private void ApplyKeyLabels()
+    {
+        AddKey.InputGesture = new KeyGesture(KeyMap.Get("insertKey"));
+        RemoveKey.InputGesture = new KeyGesture(KeyMap.Get("deleteKey"));
+        ResetCamera.InputGesture = new KeyGesture(KeyMap.Get("resetCamera"));
+        FullScreen.InputGesture = new KeyGesture(KeyMap.Get("fullScreen"));
+        ToolTip.SetTip(RotateTool, $"{Loc.T("tool.rotate")} ({KeyMap.Get("rotate")})");
+        ToolTip.SetTip(MoveTool, $"{Loc.T("tool.move")} ({KeyMap.Get("move")})");
+    }
+
+    private void SetBoneTool(bool move)
+    {
+        (RotateTool.IsChecked, MoveTool.IsChecked) = (!move, move);
+        View.MoveBones = move;
+    }
+
+    /// <summary>The fields show the shift from the rest pose; the clip stores the whole position.</summary>
+    private void WritePosition(Vector3 shift)
+    {
+        var (bone, frame) = (_state.SelectedBone, _state.CurrentFrame);
+        _state.BeginEdit();
+        _state.Clip.SetPosition(bone, frame, _state.Skeleton!.Bones[bone].Offset + shift);
+        _state.CommitEdit();
+        _state.Seek(frame);
     }
 
     private void TogglePlay()
@@ -436,17 +470,19 @@ public partial class MainWindow : Window
             return;
         }
 
-        switch (e.Key)
+        switch (KeyMap.Find(e.Key))
         {
-            case Key.Space: TogglePlay(); break;
-            case Key.Left: _state.Seek(_state.CurrentFrame - 1); break;
-            case Key.Right: _state.Seek(_state.CurrentFrame + 1); break;
-            case Key.Home: View.ResetCamera(); break;
-            case Key.K: InsertKey(); break;
-            case Key.Delete: DeleteKey(); break;
+            case "play": TogglePlay(); break;
+            case "previousFrame": _state.Seek(_state.CurrentFrame - 1); break;
+            case "nextFrame": _state.Seek(_state.CurrentFrame + 1); break;
+            case "resetCamera": View.ResetCamera(); break;
+            case "insertKey": InsertKey(); break;
+            case "deleteKey": DeleteKey(); break;
+            case "move" when View.EditBones: SetBoneTool(true); break;
+            case "rotate" when View.EditBones: SetBoneTool(false); break;
+            case "fullScreen": ToggleFullScreen(); break;
             // Up/down only walk the bone tree; outside it they must not move focus to the menu.
-            case Key.Up or Key.Down when e.Source is not TreeViewItem: break;
-            case Key.F11: ToggleFullScreen(); break;
+            case null when e.Key is Key.Up or Key.Down && e.Source is not TreeViewItem: break;
             default: return;
         }
         e.Handled = true;

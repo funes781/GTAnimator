@@ -8,6 +8,8 @@
       <StreamGeometry x:Key="IconPrevious">M10,0 V12 L1,6 Z</StreamGeometry>
       <StreamGeometry x:Key="IconPlay">M1,0 L11,6 L1,12 Z</StreamGeometry>
       <StreamGeometry x:Key="IconPause">M1,0 H4.5 V12 H1 Z M7.5,0 H11 V12 H7.5 Z</StreamGeometry>
+      <StreamGeometry x:Key="IconRotate">M13.5,8 A5.5,5.5 0 1 1 11,3.4 M11,0.8 V3.8 H8</StreamGeometry>
+      <StreamGeometry x:Key="IconMove">M8,1 V15 M1,8 H15 M5.5,3.5 L8,1 L10.5,3.5 M5.5,12.5 L8,15 L10.5,12.5 M3.5,5.5 L1,8 L3.5,10.5 M12.5,5.5 L15,8 L12.5,10.5</StreamGeometry>
       <StreamGeometry x:Key="IconObjectMode">M8,1 L14,4.5 V11.5 L8,15 L2,11.5 V4.5 Z M2,4.5 L8,8 L14,4.5 M8,8 V15</StreamGeometry>
       <!-- A bone, the sign of editing the skeleton. -->
       <StreamGeometry x:Key="IconEditMode">M5,9 L9,5 A2.2,2.2 0 1 1 12,2.5 A2.2,2.2 0 1 1 13.5,7 A2,2 0 0 1 11,7 L7,11 A2.2,2.2 0 1 1 4,13.5 A2.2,2.2 0 1 1 2.5,9 A2,2 0 0 1 5,9 Z</StreamGeometry>

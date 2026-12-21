@@ -15,6 +15,8 @@ public sealed class Settings
     public string? Theme { get; set; }
     public string? GtaVPath { get; set; }
     public string? Rdr2Path { get; set; }
+    /// <summary>Changed shortcuts: action id to key name.</summary>
+    public Dictionary<string, string>? Keys { get; set; }
 
     /// <summary>Whether there is at least one path and every saved one points to an installed game.</summary>
     public bool HasValidPaths()

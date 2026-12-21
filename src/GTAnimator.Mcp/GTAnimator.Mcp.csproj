@@ -6,7 +6,7 @@
     <RootNamespace>GTAnimator.Mcp</RootNamespace>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <Version>0.0.1</Version>
+    <Version>0.0.3</Version>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\GTAnimator.Automation\GTAnimator.Automation.csproj" />

@@ -37,13 +37,7 @@
         <MenuItem x:Name="AddKey" Header="{DynamicResource menu.edit.addKey}" InputGesture="K" />
         <MenuItem x:Name="RemoveKey" Header="{DynamicResource menu.edit.removeKey}" InputGesture="Delete" />
         <Separator />
-        <MenuItem x:Name="Languages" Header="{DynamicResource menu.edit.language}" />
-        <MenuItem Header="{DynamicResource menu.edit.theme}">
-          <MenuItem x:Name="ThemeSystem" Header="{DynamicResource theme.system}" ToggleType="Radio" GroupName="theme" />
-          <MenuItem x:Name="ThemeLight" Header="{DynamicResource theme.light}" ToggleType="Radio" GroupName="theme" />
-          <MenuItem x:Name="ThemeDark" Header="{DynamicResource theme.dark}" ToggleType="Radio" GroupName="theme" />
-        </MenuItem>
-        <MenuItem x:Name="GamePaths" Header="{DynamicResource menu.edit.gamePaths}" />
+        <MenuItem x:Name="OpenSettings" Header="{DynamicResource menu.edit.settings}" />
       </MenuItem>
       <MenuItem Header="{DynamicResource menu.view}">
         <MenuItem x:Name="ShowProperties" Header="{DynamicResource menu.view.properties}" ToggleType="CheckBox" IsChecked="True" />
@@ -77,6 +71,21 @@
                       StrokeThickness="1.3" Width="16" Height="16" />
               </ToggleButton>
             </StackPanel>
+            <!-- Edit mode tools, below the mode switch. -->
+            <StackPanel x:Name="BoneTools" IsVisible="False" Spacing="2" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10,48,0,0">
+              <ToggleButton x:Name="RotateTool" IsChecked="True" Focusable="False" Width="32" Height="30" Padding="0"
+                            HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                            >
+                <Path Data="{StaticResource IconRotate}" Stroke="{Binding $parent[ToggleButton].Foreground}"
+                      StrokeThickness="1.3" Width="16" Height="16" />
+              </ToggleButton>
+              <ToggleButton x:Name="MoveTool" Focusable="False" Width="32" Height="30" Padding="0"
+                            HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                            >
+                <Path Data="{StaticResource IconMove}" Stroke="{Binding $parent[ToggleButton].Foreground}"
+                      StrokeThickness="1.3" Width="16" Height="16" />
+              </ToggleButton>
+            </StackPanel>
             <Border x:Name="Busy" IsVisible="False" Background="{DynamicResource BusyBack}" CornerRadius="6" Padding="20,14"
                     HorizontalAlignment="Center" VerticalAlignment="Center">
               <StackPanel Spacing="10" MinWidth="260">
@@ -100,7 +109,8 @@
                 <TextBlock Classes="muted" Text="{DynamicResource panel.bones}" Margin="12,10,12,4" />
                 <TreeView x:Name="Bones" Grid.Row="1" Background="Transparent" />
                 <GridSplitter Grid.Row="2" ResizeDirection="Rows" Background="{DynamicResource SplitterBack}" />
-                <Panel Grid.Row="3" Margin="12">
+                <ScrollViewer Grid.Row="3" MaxHeight="340">
+                <Panel Margin="12">
                   <TextBlock x:Name="NoSelection" Classes="muted" Text="{DynamicResource panel.noSelection}"
                              HorizontalAlignment="Center" />
                   <StackPanel x:Name="BoneProperties" Spacing="6" IsVisible="False">
@@ -114,8 +124,18 @@
                       <TextBlock Grid.Row="4" Text="Z" VerticalAlignment="Center" />
                       <NumericUpDown x:Name="RotationZ" Grid.Row="4" Grid.Column="1" Minimum="-180" Maximum="180" FormatString="0.0" />
                     </Grid>
+                    <TextBlock Classes="muted" Text="{DynamicResource panel.position}" Margin="0,6,0,0" />
+                    <Grid ColumnDefinitions="22,*" RowDefinitions="Auto,4,Auto,4,Auto">
+                      <TextBlock Text="X" VerticalAlignment="Center" />
+                      <NumericUpDown x:Name="PositionX" Grid.Column="1" Minimum="-10" Maximum="10" Increment="0.01" FormatString="0.000" />
+                      <TextBlock Grid.Row="2" Text="Y" VerticalAlignment="Center" />
+                      <NumericUpDown x:Name="PositionY" Grid.Row="2" Grid.Column="1" Minimum="-10" Maximum="10" Increment="0.01" FormatString="0.000" />
+                      <TextBlock Grid.Row="4" Text="Z" VerticalAlignment="Center" />
+                      <NumericUpDown x:Name="PositionZ" Grid.Row="4" Grid.Column="1" Minimum="-10" Maximum="10" Increment="0.01" FormatString="0.000" />
+                    </Grid>
                   </StackPanel>
                 </Panel>
+                </ScrollViewer>
               </Grid>
             </Panel>
           </DockPanel>

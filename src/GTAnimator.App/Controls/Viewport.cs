@@ -171,7 +171,8 @@ public sealed partial class Viewport : Control
         }
 
         if (_showBones || _editBones) DrawBones(context, skeleton, model is not null);
-        DrawRings(context);
+        if (_moveBones) DrawArrows(context);
+        else DrawRings(context);
     }
 
     /// <summary>The same transform as ToCamera, as a matrix for the rasterizer.</summary>
@@ -255,7 +256,7 @@ public sealed partial class Viewport : Control
         var properties = e.GetCurrentPoint(this).Properties;
         if (!properties.IsLeftButtonPressed && !properties.IsMiddleButtonPressed) return;
         _last = _pressed = e.GetPosition(this);
-        if (properties.IsLeftButtonPressed && TryGrabRing(_pressed))
+        if (properties.IsLeftButtonPressed && (_moveBones ? TryGrabArrow(_pressed) : TryGrabRing(_pressed)))
         {
             e.Pointer.Capture(this);
             return;
@@ -269,7 +270,8 @@ public sealed partial class Viewport : Control
         base.OnPointerMoved(e);
         if (_ring >= 0)
         {
-            DragRing(e.GetPosition(this));
+            if (_moveBones) DragArrow(e.GetPosition(this));
+            else DragRing(e.GetPosition(this));
             return;
         }
         if (!_dragging)
