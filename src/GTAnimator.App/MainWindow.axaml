@@ -31,6 +31,9 @@
         <MenuItem x:Name="Exit" Header="{DynamicResource menu.file.exit}" />
       </MenuItem>
       <MenuItem Header="{DynamicResource menu.edit}">
+        <MenuItem x:Name="Undo" Header="{DynamicResource menu.edit.undo}" InputGesture="Ctrl+Z" />
+        <MenuItem x:Name="Redo" Header="{DynamicResource menu.edit.redo}" InputGesture="Ctrl+Y" />
+        <Separator />
         <MenuItem x:Name="AddKey" Header="{DynamicResource menu.edit.addKey}" InputGesture="K" />
         <MenuItem x:Name="RemoveKey" Header="{DynamicResource menu.edit.removeKey}" InputGesture="Delete" />
         <Separator />
@@ -47,6 +50,7 @@
         <MenuItem x:Name="ShowTimeline" Header="{DynamicResource menu.view.timeline}" ToggleType="CheckBox" IsChecked="True" />
         <MenuItem x:Name="ShowGrid" Header="{DynamicResource menu.view.grid}" ToggleType="CheckBox" IsChecked="True" />
         <MenuItem x:Name="ShowBones" Header="{DynamicResource menu.view.bones}" ToggleType="CheckBox" IsChecked="True" />
+        <MenuItem x:Name="ShowHelpers" Header="{DynamicResource menu.view.helpers}" ToggleType="CheckBox" />
         <Separator />
         <MenuItem x:Name="ResetCamera" Header="{DynamicResource menu.view.resetCamera}" InputGesture="Home" />
         <MenuItem x:Name="FullScreen" Header="{DynamicResource menu.view.fullscreen}" InputGesture="F11" />

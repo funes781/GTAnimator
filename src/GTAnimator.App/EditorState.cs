@@ -12,6 +12,11 @@ public sealed class EditorState
     public int CurrentFrame => (int)MathF.Round(Frame);
     public int SelectedBone { get; private set; } = -1;
 
+    // Undo history of the edits made to the clip, as whole copies of it.
+    private const int HistoryLimit = 100;
+    private readonly List<AnimationClip> _undo = [], _redo = [];
+    private AnimationClip? _beforeEdit;
+
     public event Action? Changed;
     public event Action? SelectionChanged;
 
@@ -22,6 +27,10 @@ public sealed class EditorState
         Clip = clip;
         Frame = 0;
         SelectedBone = -1;
+        // Another clip or skeleton: the old history does not apply to it.
+        _undo.Clear();
+        _redo.Clear();
+        _beforeEdit = null;
         Changed?.Invoke();
     }
 
@@ -48,4 +57,32 @@ public sealed class EditorState
     }
 
     public void NotifyEdited() => Changed?.Invoke();
+
+    /// <summary>Call before changing keys; everything until CommitEdit is one undo step (a whole drag, say).</summary>
+    public void BeginEdit() => _beforeEdit ??= Clip.Clone();
+
+    public void CommitEdit()
+    {
+        if (_beforeEdit is { } before && !Clip.SameKeys(before))
+        {
+            _undo.Add(before);
+            if (_undo.Count > HistoryLimit) _undo.RemoveAt(0);
+            _redo.Clear();
+        }
+        _beforeEdit = null;
+    }
+
+    public void Undo() => Step(_undo, _redo);
+
+    public void Redo() => Step(_redo, _undo);
+
+    private void Step(List<AnimationClip> from, List<AnimationClip> to)
+    {
+        CommitEdit();
+        if (from.Count == 0) return;
+        to.Add(Clip.Clone());
+        var target = from[^1];
+        from.RemoveAt(from.Count - 1);
+        ReplaceClip(target);
+    }
 }

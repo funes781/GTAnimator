@@ -63,6 +63,7 @@ public partial class MainWindow : Window
         ImportPed.Click += async (_, _) => await ImportPedFromDisk();
         RemovePed.Click += (_, _) => UsePed(null);
         ShowBones.Click += (_, _) => View.ShowBones = ShowBones.IsChecked;
+        ShowHelpers.Click += (_, _) => View.ShowHelpers = ShowHelpers.IsChecked;
         OpenFile.Click += async (_, _) => await OpenFromDisk();
         SearchGame.Click += async (_, _) => await SearchInGame();
         Clips.SelectionChanged += (_, _) =>
@@ -74,6 +75,8 @@ public partial class MainWindow : Window
         Exit.Click += (_, _) => Close();
         AddKey.Click += (_, _) => InsertKey();
         RemoveKey.Click += (_, _) => DeleteKey();
+        Undo.Click += (_, _) => _state.Undo();
+        Redo.Click += (_, _) => _state.Redo();
         GamePaths.Click += async (_, _) =>
         {
             await new SetupWindow(firstRun: false).ShowDialog(this);
@@ -331,14 +334,18 @@ public partial class MainWindow : Window
     private void WriteKey(Vector3 rotation)
     {
         var frame = _state.CurrentFrame;
+        _state.BeginEdit();
         _state.Clip.SetRotation(_state.SelectedBone, frame, Angles.ToQuaternion(rotation));
+        _state.CommitEdit();
         _state.Seek(frame);
     }
 
     private void DeleteKey()
     {
         if (_state.SelectedBone < 0) return;
+        _state.BeginEdit();
         _state.Clip.RemoveKey(_state.SelectedBone, _state.CurrentFrame);
+        _state.CommitEdit();
         _state.NotifyEdited();
     }
 
@@ -416,6 +423,15 @@ public partial class MainWindow : Window
         if (e.KeyModifiers == KeyModifiers.Control && e.Key is Key.O or Key.F)
         {
             _ = e.Key == Key.O ? OpenFromDisk() : SearchInGame();
+            e.Handled = true;
+            return;
+        }
+
+        if (e.KeyModifiers.HasFlag(KeyModifiers.Control) && e.Key is Key.Z or Key.Y)
+        {
+            // Ctrl+Z undoes; Ctrl+Y and Ctrl+Shift+Z redo.
+            if (e.Key == Key.Y || e.KeyModifiers.HasFlag(KeyModifiers.Shift)) _state.Redo();
+            else _state.Undo();
             e.Handled = true;
             return;
         }

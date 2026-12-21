@@ -126,6 +126,7 @@ public sealed partial class Viewport : Control
 
         DrawCharacter(context);
         DrawGizmo(context);
+        DrawHoverName(context);
         if (_showFps) DrawFps(context);
     }
 
@@ -147,7 +148,9 @@ public sealed partial class Viewport : Control
         }
 
         var pose = _pose = skeleton.World(_state.Clip, _state.Frame);
-        _joints = pose.Select(m => Project(ToCamera(m.Translation + new Vector3(0, 0, _lift)))).ToArray();
+        var inCamera = pose.Select(m => ToCamera(m.Translation + new Vector3(0, 0, _lift))).ToArray();
+        _joints = inCamera.Select(Project).ToArray();
+        _depths = inCamera.Select(p => p.Z).ToArray();
 
         if (model is not null)
         {
@@ -178,22 +181,6 @@ public sealed partial class Viewport : Control
         Vector3 x = ToCamera(new Vector3(1, 0, _lift)) - origin, y = ToCamera(new Vector3(0, 1, _lift)) - origin,
             z = ToCamera(new Vector3(0, 0, _lift + 1)) - origin;
         return new Matrix4x4(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, origin.X, origin.Y, origin.Z, 1);
-    }
-
-    /// <summary>Bones are thinner over a model so they do not hide it.</summary>
-    private void DrawBones(DrawingContext context, Skeleton skeleton, bool thin)
-    {
-        var radius = thin ? 2 : 4;
-        for (var i = 0; i < skeleton.Bones.Count; i++)
-        {
-            var parent = skeleton.Bones[i].Parent;
-            if (parent >= 0)
-                context.DrawLine(parent == _state!.SelectedBone ? SelectedPen : thin ? ThinPen : BonePen,
-                    _joints[parent], _joints[i]);
-        }
-        for (var i = 0; i < _joints.Length; i++)
-            context.DrawEllipse(i == _state!.SelectedBone ? Brushes.Orange : JointFill, null, _joints[i],
-                radius, radius);
     }
 
     /// <summary>Frames per second in the bottom right corner.</summary>
@@ -285,7 +272,12 @@ public sealed partial class Viewport : Control
             DragRing(e.GetPosition(this));
             return;
         }
-        if (!_dragging) return;
+        if (!_dragging)
+        {
+            Hover(e.GetPosition(this));
+            return;
+        }
+        _hover = -1;
         var now = e.GetPosition(this);
         if (e.KeyModifiers.HasFlag(KeyModifiers.Shift))
         {
@@ -307,9 +299,8 @@ public sealed partial class Viewport : Control
         base.OnPointerReleased(e);
         if (_ring >= 0)
         {
-            _ring = -1;
+            ReleaseRing();
             e.Pointer.Capture(null);
-            InvalidateVisual();
             return;
         }
         if (!_dragging) return;
@@ -317,13 +308,9 @@ public sealed partial class Viewport : Control
         e.Pointer.Capture(null);
 
         var at = e.GetPosition(this);
-        if (Distance(at, _pressed) > 4 || _joints.Length == 0) return;
-        var closest = Enumerable.Range(0, _joints.Length).Min(i => Distance(_joints[i], at));
-        // Helper bones often sit exactly on a main one (elbow, knee); the main SKEL_ bone wins then.
-        var nearest = Enumerable.Range(0, _joints.Length).Where(i => Distance(_joints[i], at) <= closest + 4)
-            .OrderByDescending(i => _state?.Skeleton?.Bones[i].Name.StartsWith("SKEL_") == true)
-            .ThenBy(i => Distance(_joints[i], at)).First();
-        if (Distance(_joints[nearest], at) < 14) _state?.Select(nearest);
+        if (Distance(at, _pressed) > 4) return;
+        var bone = Pick(at);
+        if (bone >= 0) _state?.Select(bone);
     }
 
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)

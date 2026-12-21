@@ -79,6 +79,7 @@ public sealed partial class Viewport
         if (ring < 0) return false;
 
         PosingStarted?.Invoke();
+        _state!.BeginEdit();
         var bone = _state!.SelectedBone;
         var world = _pose[bone];
         _ring = ring;
@@ -89,6 +90,21 @@ public sealed partial class Viewport
         _pointerAngle = PointerAngle(at);
         InvalidateVisual();
         return true;
+    }
+
+    /// <summary>The drag is over; all of it is one undo step.</summary>
+    private void ReleaseRing()
+    {
+        if (_ring < 0) return;
+        _ring = -1;
+        _state!.CommitEdit();
+        InvalidateVisual();
+    }
+
+    protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
+    {
+        base.OnPointerCaptureLost(e);
+        ReleaseRing();
     }
 
     /// <summary>Angle of the pointer around the selected joint, clockwise on screen.</summary>

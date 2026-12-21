@@ -39,6 +39,12 @@ public sealed class AnimationClip(string name, int frameCount, int framesPerSeco
     public IReadOnlyList<KeyValuePair<int, Vector3>> PositionKeys(int bone) =>
         _positions.TryGetValue(bone, out var track) ? track.ToList() : [];
 
+    /// <summary>Whether both clips have exactly the same keys.</summary>
+    public bool SameKeys(AnimationClip other) => Same(_rotations, other._rotations) && Same(_positions, other._positions);
+
+    private static bool Same<T>(Dictionary<int, SortedList<int, T>> a, Dictionary<int, SortedList<int, T>> b) =>
+        a.Count == b.Count && a.All(t => b.TryGetValue(t.Key, out var other) && t.Value.SequenceEqual(other));
+
     /// <summary>An independent copy: editing it leaves this clip untouched.</summary>
     public AnimationClip Clone()
     {

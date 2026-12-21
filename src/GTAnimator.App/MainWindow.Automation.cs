@@ -24,7 +24,16 @@ public partial class MainWindow
     {
         // Playback moves the playhead; tools that default to "the current frame" need it to stand still.
         if (_timer.IsEnabled) TogglePlay();
-        return await _tools!.Call(name, arguments);
+        // Edits made by an agent can be undone with Ctrl+Z too.
+        _state.BeginEdit();
+        try
+        {
+            return await _tools!.Call(name, arguments);
+        }
+        finally
+        {
+            _state.CommitEdit();
+        }
     });
 
     /// <summary>A long operation started by a tool: same progress bar, but errors go back to the caller.</summary>
