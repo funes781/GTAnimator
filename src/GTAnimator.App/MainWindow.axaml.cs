@@ -32,6 +32,12 @@ public partial class MainWindow : Window
         InitializeComponent();
         DarkTitleBar.Apply(this);
         View.Attach(_state);
+        View.PosingStarted += () =>
+        {
+            if (_timer.IsEnabled) TogglePlay();
+        };
+        ObjectMode.Click += (_, _) => SetEditMode(false);
+        EditMode.Click += (_, _) => SetEditMode(true);
         Tracks.Attach(_state);
         BuildLanguageMenu();
         BuildThemeMenu();
@@ -334,6 +340,14 @@ public partial class MainWindow : Window
         if (_state.SelectedBone < 0) return;
         _state.Clip.RemoveKey(_state.SelectedBone, _state.CurrentFrame);
         _state.NotifyEdited();
+    }
+
+    /// <summary>Object mode only views the character; edit mode shows the rings that rotate bones.</summary>
+    private void SetEditMode(bool edit)
+    {
+        (ObjectMode.IsChecked, EditMode.IsChecked) = (!edit, edit);
+        if (edit && _timer.IsEnabled) TogglePlay();
+        View.EditBones = edit;
     }
 
     private void TogglePlay()

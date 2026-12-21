@@ -50,6 +50,8 @@
   "menu.view.grid": "Siatka",
   "menu.view.resetCamera": "Resetuj kamerę",
   "menu.view.fullscreen": "Pełny ekran",
+  "mode.object": "Tryb obiektu",
+  "mode.edit": "Tryb edycji",
   "panel.bones": "Kości",
   "panel.properties": "Właściwości",
   "panel.rotation": "Obrót",

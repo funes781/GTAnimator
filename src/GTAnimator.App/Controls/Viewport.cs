@@ -9,7 +9,7 @@ using GTAnimator.Core;
 namespace GTAnimator.App.Controls;
 
 /// <summary>3D view: grid, axes, skeleton. Left/middle button: orbit (with Shift: move), wheel: zoom, click: select a joint.</summary>
-public sealed class Viewport : Control
+public sealed partial class Viewport : Control
 {
     private const float Near = 0.1f;
     private IBrush Back = null!, JointFill = null!, FpsText = null!;
@@ -133,7 +133,7 @@ public sealed class Viewport : Control
     {
         if (_state?.Skeleton is not { } skeleton)
         {
-            _joints = [];
+            (_joints, _pose) = ([], []);
             return;
         }
 
@@ -146,7 +146,7 @@ public sealed class Viewport : Control
             _lift = -(model?.Meshes.SelectMany(m => m.Positions).Min(p => p.Z) ?? _bind.Min(m => m.Translation.Z));
         }
 
-        var pose = skeleton.World(_state.Clip, _state.Frame);
+        var pose = _pose = skeleton.World(_state.Clip, _state.Frame);
         _joints = pose.Select(m => Project(ToCamera(m.Translation + new Vector3(0, 0, _lift)))).ToArray();
 
         if (model is not null)
@@ -167,7 +167,8 @@ public sealed class Viewport : Control
             }
         }
 
-        if (_showBones) DrawBones(context, skeleton, model is not null);
+        if (_showBones || _editBones) DrawBones(context, skeleton, model is not null);
+        DrawRings(context);
     }
 
     /// <summary>The same transform as ToCamera, as a matrix for the rasterizer.</summary>
@@ -267,6 +268,11 @@ public sealed class Viewport : Control
         var properties = e.GetCurrentPoint(this).Properties;
         if (!properties.IsLeftButtonPressed && !properties.IsMiddleButtonPressed) return;
         _last = _pressed = e.GetPosition(this);
+        if (properties.IsLeftButtonPressed && TryGrabRing(_pressed))
+        {
+            e.Pointer.Capture(this);
+            return;
+        }
         _dragging = true;
         e.Pointer.Capture(this);
     }
@@ -274,6 +280,11 @@ public sealed class Viewport : Control
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
+        if (_ring >= 0)
+        {
+            DragRing(e.GetPosition(this));
+            return;
+        }
         if (!_dragging) return;
         var now = e.GetPosition(this);
         if (e.KeyModifiers.HasFlag(KeyModifiers.Shift))
@@ -294,13 +305,24 @@ public sealed class Viewport : Control
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
+        if (_ring >= 0)
+        {
+            _ring = -1;
+            e.Pointer.Capture(null);
+            InvalidateVisual();
+            return;
+        }
         if (!_dragging) return;
         _dragging = false;
         e.Pointer.Capture(null);
 
         var at = e.GetPosition(this);
         if (Distance(at, _pressed) > 4 || _joints.Length == 0) return;
-        var nearest = Enumerable.Range(0, _joints.Length).MinBy(i => Distance(_joints[i], at));
+        var closest = Enumerable.Range(0, _joints.Length).Min(i => Distance(_joints[i], at));
+        // Helper bones often sit exactly on a main one (elbow, knee); the main SKEL_ bone wins then.
+        var nearest = Enumerable.Range(0, _joints.Length).Where(i => Distance(_joints[i], at) <= closest + 4)
+            .OrderByDescending(i => _state?.Skeleton?.Bones[i].Name.StartsWith("SKEL_") == true)
+            .ThenBy(i => Distance(_joints[i], at)).First();
         if (Distance(_joints[nearest], at) < 14) _state?.Select(nearest);
     }
 

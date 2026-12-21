@@ -58,6 +58,21 @@
         <Border Classes="area">
           <Panel>
             <c:Viewport x:Name="View" />
+            <!-- Mode switch as in Blender: icons only, the name is in the tooltip. -->
+            <StackPanel Orientation="Horizontal" Spacing="2" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10">
+              <ToggleButton x:Name="ObjectMode" IsChecked="True" Focusable="False" Width="32" Height="30" Padding="0"
+                            HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                            ToolTip.Tip="{DynamicResource mode.object}">
+                <Path Data="{StaticResource IconObjectMode}" Stroke="{Binding $parent[ToggleButton].Foreground}"
+                      StrokeThickness="1.3" Width="16" Height="16" />
+              </ToggleButton>
+              <ToggleButton x:Name="EditMode" Focusable="False" Width="32" Height="30" Padding="0"
+                            HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                            ToolTip.Tip="{DynamicResource mode.edit}">
+                <Path Data="{StaticResource IconEditMode}" Stroke="{Binding $parent[ToggleButton].Foreground}"
+                      StrokeThickness="1.3" Width="16" Height="16" />
+              </ToggleButton>
+            </StackPanel>
             <Border x:Name="Busy" IsVisible="False" Background="{DynamicResource BusyBack}" CornerRadius="6" Padding="20,14"
                     HorizontalAlignment="Center" VerticalAlignment="Center">
               <StackPanel Spacing="10" MinWidth="260">

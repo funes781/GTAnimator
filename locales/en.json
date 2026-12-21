@@ -50,6 +50,8 @@
   "menu.view.grid": "Grid",
   "menu.view.resetCamera": "Reset camera",
   "menu.view.fullscreen": "Full screen",
+  "mode.object": "Object mode",
+  "mode.edit": "Edit mode",
   "panel.bones": "Bones",
   "panel.properties": "Properties",
   "panel.rotation": "Rotation",
