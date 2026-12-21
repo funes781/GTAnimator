@@ -10,6 +10,7 @@
       <StreamGeometry x:Key="IconPause">M1,0 H4.5 V12 H1 Z M7.5,0 H11 V12 H7.5 Z</StreamGeometry>
       <StreamGeometry x:Key="IconNext">M2,0 L11,6 L2,12 Z</StreamGeometry>
       <StreamGeometry x:Key="IconLast">M0,0 L9,6 L0,12 Z M10,0 H12 V12 H10 Z</StreamGeometry>
+
       <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Dark">
           <SolidColorBrush x:Key="AppBack" Color="#181818" />
@@ -117,6 +118,51 @@
     <Style Selector="TreeViewItem">
       <Setter Property="IsExpanded" Value="True" />
       <Setter Property="MinHeight" Value="22" />
+    </Style>
+    <!-- Bone tree like Blender's outliner: every open level has a vertical guide line. -->
+    <Style Selector="TreeView#Bones TreeViewItem">
+      <Setter Property="Template">
+        <ControlTemplate>
+          <StackPanel>
+            <Border Name="PART_LayoutRoot" Background="Transparent" CornerRadius="3" Focusable="True"
+                    TemplatedControl.IsTemplateFocusTarget="True">
+              <Grid Name="PART_Header" ColumnDefinitions="20,*" MinHeight="22">
+                <ToggleButton Name="Chevron" Focusable="False" IsChecked="{TemplateBinding IsExpanded, Mode=TwoWay}"
+                              HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Padding="0" />
+                <ContentPresenter Name="PART_HeaderPresenter" Grid.Column="1" Margin="2,0,4,0" VerticalAlignment="Center"
+                                  Content="{TemplateBinding Header}" ContentTemplate="{TemplateBinding HeaderTemplate}" />
+              </Grid>
+            </Border>
+            <Grid IsVisible="{TemplateBinding IsExpanded}">
+              <Rectangle Width="1" Margin="10,0,0,0" HorizontalAlignment="Left" Opacity="0.55" Fill="{DynamicResource MutedText}" />
+              <ItemsPresenter Name="PART_ItemsPresenter" Margin="13,0,0,0" ItemsPanel="{TemplateBinding ItemsPanel}" />
+            </Grid>
+          </StackPanel>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="TreeView#Bones TreeViewItem /template/ Border#PART_LayoutRoot:pointerover">
+      <Setter Property="Background" Value="#28888888" />
+    </Style>
+    <Style Selector="TreeView#Bones TreeViewItem:selected /template/ Border#PART_LayoutRoot">
+      <Setter Property="Background" Value="#804772B3" />
+    </Style>
+    <Style Selector="TreeView#Bones TreeViewItem /template/ ToggleButton#Chevron">
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Background="Transparent">
+            <!-- The arrow is centered in its 10x10 box, so it stays in place when rotated. -->
+            <Path Name="Arrow" Data="M3,1 L7,5 L3,9" Stroke="{DynamicResource MutedText}" StrokeThickness="1.4"
+                  Width="10" Height="10" HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="TreeView#Bones TreeViewItem /template/ ToggleButton#Chevron:checked /template/ Path#Arrow">
+      <Setter Property="RenderTransform" Value="rotate(90deg)" />
+    </Style>
+    <Style Selector="TreeView#Bones TreeViewItem:empty /template/ ToggleButton#Chevron">
+      <Setter Property="IsVisible" Value="False" />
     </Style>
     <Style Selector="GridSplitter">
       <Setter Property="Background" Value="Transparent" />

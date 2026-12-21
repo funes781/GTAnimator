@@ -8,11 +8,11 @@ using GTAnimator.Core;
 
 namespace GTAnimator.App.Controls;
 
-/// <summary>3D view: grid, axes, skeleton. Left/middle button: orbit, wheel: zoom, click: select a joint.</summary>
+/// <summary>3D view: grid, axes, skeleton. Left/middle button: orbit (with Shift: move), wheel: zoom, click: select a joint.</summary>
 public sealed class Viewport : Control
 {
     private const float Near = 0.1f;
-    private IBrush Back = null!, JointFill = null!;
+    private IBrush Back = null!, JointFill = null!, FpsText = null!;
     private IPen Grid = null!, BonePen = null!, ThinPen = null!;
     private static readonly Color Red = Color.Parse("#B4434E"), Green = Color.Parse("#6E9B2F"), Blue = Color.Parse("#3B74B5");
     private static readonly IPen AxisX = new Pen(new SolidColorBrush(Red), 1.3);
@@ -21,6 +21,7 @@ public sealed class Viewport : Control
 
     private EditorState? _state;
     private float _yaw, _pitch, _distance;
+    private Vector2 _pan; // camera shift sideways and up/down, set by Shift + drag
     private bool _showGrid = true, _showBones = true, _dragging;
     private Point _last, _pressed;
     private Point[] _joints = [];
@@ -28,6 +29,9 @@ public sealed class Viewport : Control
     private object? _grounded;
     private Matrix4x4[] _bind = [];
     private float _lift;
+    // Frames drawn since the last reading; the reading is refreshed twice a second.
+    private readonly System.Diagnostics.Stopwatch _fpsClock = new();
+    private int _frames, _fps;
 
     public Viewport()
     {
@@ -43,6 +47,31 @@ public sealed class Viewport : Control
         LoadPalette();
     }
 
+    private bool _showFps;
+
+    /// <summary>The frame counter, on while an animation plays.</summary>
+    public bool ShowFps
+    {
+        get => _showFps;
+        set
+        {
+            if (_showFps == value) return;
+            _showFps = value;
+            (_frames, _fps) = (0, 0);
+            _fpsClock.Restart();
+            if (value) TopLevel.GetTopLevel(this)?.RequestAnimationFrame(NextFrame);
+            InvalidateVisual();
+        }
+    }
+
+    // While counting, the view is redrawn on every screen frame, so it shows how fast it can really draw.
+    private void NextFrame(TimeSpan time)
+    {
+        if (!_showFps || TopLevel.GetTopLevel(this) is not { } top) return;
+        InvalidateVisual();
+        top.RequestAnimationFrame(NextFrame);
+    }
+
     private void LoadPalette()
     {
         Back = Palette.Brush(this, "ViewportBack");
@@ -50,6 +79,7 @@ public sealed class Viewport : Control
         BonePen = new Pen(Palette.Brush(this, "BoneBone"), 4, lineCap: PenLineCap.Round);
         ThinPen = new Pen(Palette.Brush(this, "BoneThin"), 1.2);
         JointFill = Palette.Brush(this, "JointFill");
+        FpsText = Palette.Brush(this, "MutedText");
     }
 
     public bool ShowGrid
@@ -73,6 +103,7 @@ public sealed class Viewport : Control
     public void ResetCamera()
     {
         (_yaw, _pitch, _distance) = (35, 22, 5);
+        _pan = default;
         InvalidateVisual();
     }
 
@@ -95,6 +126,7 @@ public sealed class Viewport : Control
 
         DrawCharacter(context);
         DrawGizmo(context);
+        if (_showFps) DrawFps(context);
     }
 
     private void DrawCharacter(DrawingContext context)
@@ -163,6 +195,21 @@ public sealed class Viewport : Control
                 radius, radius);
     }
 
+    /// <summary>Frames per second in the bottom right corner.</summary>
+    private void DrawFps(DrawingContext context)
+    {
+        _frames++;
+        var seconds = _fpsClock.Elapsed.TotalSeconds;
+        if (seconds >= 0.5)
+        {
+            (_fps, _frames) = ((int)Math.Round(_frames / seconds), 0);
+            _fpsClock.Restart();
+        }
+        var text = new FormattedText($"{_fps} FPS", CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+            Typeface.Default, 11, FpsText);
+        context.DrawText(text, new Point(Bounds.Width - text.Width - 10, Bounds.Height - text.Height - 8));
+    }
+
     /// <summary>Axis orientation indicator in the top right corner.</summary>
     private void DrawGizmo(DrawingContext context)
     {
@@ -195,7 +242,7 @@ public sealed class Viewport : Control
     private Vector3 ToCamera(Vector3 world)
     {
         var (x, depth, up) = Rotate(world - new Vector3(0, 0, 0.9f));
-        return new Vector3(x, up, depth + _distance);
+        return new Vector3(x + _pan.X, up + _pan.Y, depth + _distance);
     }
 
     private Point Project(Vector3 camera)
@@ -229,6 +276,15 @@ public sealed class Viewport : Control
         base.OnPointerMoved(e);
         if (!_dragging) return;
         var now = e.GetPosition(this);
+        if (e.KeyModifiers.HasFlag(KeyModifiers.Shift))
+        {
+            // The point under the cursor follows it (at the distance of the orbit center).
+            var scale = (float)(Math.Min(Bounds.Width, Bounds.Height) * 1.6) / _distance;
+            _pan += new Vector2((float)(now.X - _last.X), (float)(_last.Y - now.Y)) / scale;
+            _last = now;
+            InvalidateVisual();
+            return;
+        }
         _yaw -= (float)(now.X - _last.X) * 0.5f;
         _pitch = Math.Clamp(_pitch + (float)(now.Y - _last.Y) * 0.4f, -85, 85);
         _last = now;

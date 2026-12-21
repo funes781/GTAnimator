@@ -355,6 +355,7 @@ public partial class MainWindow : Window
     {
         PlayIcon.Data = (Geometry)this.FindResource(_timer.IsEnabled ? "IconPause" : "IconPlay")!;
         ToolTip.SetTip(Play, Loc.T(_timer.IsEnabled ? "timeline.pause" : "timeline.play"));
+        View.ShowFps = _timer.IsEnabled;
     }
 
     private void UpdatePanels()
