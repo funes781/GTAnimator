@@ -19,7 +19,7 @@ public sealed partial class Viewport
     private int _ring = -1; // the dragged ring (0 X, 1 Y, 2 Z)
     private float _angle, _direction;
     private double _pointerAngle;
-    private Quaternion _startRotation;
+    private (int Bone, Quaternion Rotation)[] _startRotations = [];
 
     /// <summary>Raised when a ring is grabbed; playback has to stop before the bone is changed.</summary>
     public event Action? PosingStarted;
@@ -84,7 +84,7 @@ public sealed partial class Viewport
         var world = _pose[bone];
         _ring = ring;
         _angle = 0;
-        _startRotation = _state.Clip.Rotation(bone, _state.CurrentFrame) ?? _state.Skeleton!.Bones[bone].Rotation;
+        _startRotations = _state.Selection.Select(b => (b, _state.RotationOf(b))).ToArray();
         // An axis pointing at the viewer turns the same way as the pointer goes around; one pointing away, the opposite way.
         _direction = Rotate(WorldAxis(world, ring)).Depth < 0 ? -1 : 1;
         _pointerAngle = PointerAngle(at);
@@ -121,9 +121,10 @@ public sealed partial class Viewport
         _pointerAngle = now;
 
         var turn = Quaternion.CreateFromAxisAngle(Unit(_ring), _angle);
-        // First the turn in bone space, then the rotation the bone had before.
-        _state!.Clip.SetRotation(_state.SelectedBone, _state.CurrentFrame,
-            Quaternion.Normalize(Quaternion.Concatenate(turn, _startRotation)));
-        _state.NotifyEdited();
+        // First the turn in bone space, then the rotation the bone had before. Every selected bone turns the same way.
+        foreach (var (bone, start) in _startRotations)
+            _state!.Clip.SetRotation(bone, _state.CurrentFrame,
+                Quaternion.Normalize(Quaternion.Concatenate(turn, start)));
+        _state!.NotifyEdited();
     }
 }

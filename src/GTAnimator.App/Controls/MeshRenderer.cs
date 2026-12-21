@@ -17,12 +17,12 @@ public sealed class MeshRenderer
     private float[] _depth = [];
     private Vector3[][] _positions = [], _normals = [], _screen = [];
     private float[][] _light = [];
-    private PedModel? _model;
+    private IReadOnlyList<Mesh> _meshes = [];
 
     /// <param name="bones">Transforms from the rest pose to the current one.</param>
     /// <param name="camera">World → camera: X right, Y up, Z into the screen.</param>
     /// <param name="focal">Focal length in pixels.</param>
-    public WriteableBitmap Render(PedModel model, Matrix4x4[] bones, Matrix4x4 camera, PixelSize size, float focal)
+    public WriteableBitmap Render(IReadOnlyList<Mesh> meshes, Matrix4x4[] bones, Matrix4x4 camera, PixelSize size, float focal)
     {
         if (_bitmap?.PixelSize != size)
         {
@@ -31,17 +31,17 @@ public sealed class MeshRenderer
             _pixels = new uint[size.Width * size.Height];
             _depth = new float[size.Width * size.Height];
         }
-        if (_model != model)
+        if (_meshes != meshes)
         {
-            _model = model;
-            T[][] PerVertex<T>() => model.Meshes.Select(m => new T[m.Positions.Length]).ToArray();
+            _meshes = meshes;
+            T[][] PerVertex<T>() => meshes.Select(m => new T[m.Positions.Length]).ToArray();
             (_positions, _normals, _screen, _light) =
                 (PerVertex<Vector3>(), PerVertex<Vector3>(), PerVertex<Vector3>(), PerVertex<float>());
         }
 
-        Parallel.For(0, model.Meshes.Count, i =>
+        Parallel.For(0, meshes.Count, i =>
         {
-            model.Meshes[i].Skin(bones, _positions[i], _normals[i]);
+            meshes[i].Skin(bones, _positions[i], _normals[i]);
             for (var v = 0; v < _positions[i].Length; v++)
             {
                 var p = Vector3.Transform(_positions[i][v], camera);
@@ -74,9 +74,9 @@ public sealed class MeshRenderer
 
     private void DrawBand(PixelSize size, int top, int bottom)
     {
-        for (var mesh = 0; mesh < _model!.Meshes.Count; mesh++)
+        for (var mesh = 0; mesh < _meshes.Count; mesh++)
         {
-            var triangles = _model.Meshes[mesh].Triangles;
+            var triangles = _meshes[mesh].Triangles;
             var screen = _screen[mesh];
             var light = _light[mesh];
             for (var t = 0; t + 2 < triangles.Length; t += 3)

@@ -49,7 +49,7 @@ public sealed class Timeline : Control
     {
         if (_state?.Skeleton is null) return [];
         var rows = _state.Clip.AnimatedBones.ToList();
-        if (_state.SelectedBone >= 0 && !rows.Contains(_state.SelectedBone)) rows.Add(_state.SelectedBone);
+        rows.AddRange(_state.Selection.Where(bone => !rows.Contains(bone)).ToList());
         rows.Sort();
         return rows;
     }
@@ -81,7 +81,7 @@ public sealed class Timeline : Control
         {
             var bone = rows[i];
             var top = Ruler + i * Row;
-            var selected = bone == _state.SelectedBone;
+            var selected = _state.IsSelected(bone);
             if (selected) context.FillRectangle(Selected, new Rect(0, top, Labels, Row));
             context.DrawText(Format(_state.Skeleton!.Bones[bone].Name, Text), new Point(8, top + 3));
             context.DrawLine(Line, new Point(0, top + Row), new Point(Bounds.Width, top + Row));
@@ -128,7 +128,9 @@ public sealed class Timeline : Control
         {
             var rows = Rows();
             var row = (int)((at.Y - Ruler) / Row);
-            if (at.Y >= Ruler && row < rows.Count) _state.Select(rows[row]);
+            if (at.Y < Ruler || row >= rows.Count) return;
+            if (e.KeyModifiers.HasFlag(KeyModifiers.Control)) _state.Toggle(rows[row]);
+            else _state.Select(rows[row]);
             return;
         }
         _scrubbing = true;

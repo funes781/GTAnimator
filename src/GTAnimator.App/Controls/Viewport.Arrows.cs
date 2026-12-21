@@ -9,7 +9,9 @@ public sealed partial class Viewport
 {
     private bool _moveBones;
     private readonly (Point From, Point To)?[] _arrows = new (Point, Point)?[3];
-    private Vector3 _startPosition;
+    // What the drag moves: where each bone was and how to get from the world into its parent's axes.
+    private (int Bone, Vector3 Position, Matrix4x4 ToParent)[] _moved = [];
+    private Matrix4x4 _arrowSpace;
     private Vector2 _arrowOnScreen;
     private float _arrowLength;
 
@@ -68,7 +70,16 @@ public sealed partial class Viewport
         _state!.BeginEdit();
         var bone = _state.SelectedBone;
         _ring = arrow;
-        _startPosition = _state.Clip.Position(bone, _state.CurrentFrame) ?? _state.Skeleton!.Bones[bone].Offset;
+        var above = _state.Skeleton!.Bones[bone].Parent;
+        _arrowSpace = above < 0 ? Matrix4x4.Identity : _pose[above];
+        // A bone hanging on another selected one already moves with it.
+        _moved = _state.TopSelection.Select(b =>
+        {
+            var parent = _state.Skeleton.Bones[b].Parent;
+            var toParent = Matrix4x4.Identity;
+            if (parent >= 0) Matrix4x4.Invert(_pose[parent], out toParent);
+            return (b, _state.PositionOf(b), toParent);
+        }).ToArray();
         var (start, end) = _arrows[arrow]!.Value;
         _arrowOnScreen = new Vector2((float)(end.X - start.X), (float)(end.Y - start.Y));
         InvalidateVisual();
@@ -80,8 +91,9 @@ public sealed partial class Viewport
         // How far the pointer went along the arrow, in units of the arrow's length.
         var moved = new Vector2((float)(at.X - _pressed.X), (float)(at.Y - _pressed.Y));
         var lengths = Vector2.Dot(moved, _arrowOnScreen) / _arrowOnScreen.LengthSquared();
-        _state!.Clip.SetPosition(_state.SelectedBone, _state.CurrentFrame,
-            _startPosition + Unit(_ring) * (lengths * _arrowLength));
-        _state.NotifyEdited();
+        var shift = Vector3.TransformNormal(Unit(_ring) * (lengths * _arrowLength), _arrowSpace);
+        foreach (var (bone, position, toParent) in _moved)
+            _state!.Clip.SetPosition(bone, _state.CurrentFrame, position + Vector3.TransformNormal(shift, toParent));
+        _state!.NotifyEdited();
     }
 }

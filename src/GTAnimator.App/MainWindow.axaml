@@ -19,14 +19,26 @@
       <MenuItem Header="{DynamicResource menu.file}">
         <MenuItem Header="{DynamicResource menu.file.new}" IsEnabled="False" />
         <MenuItem x:Name="OpenFile" Header="{DynamicResource menu.file.open}" InputGesture="Ctrl+O" />
+        <Separator />
+        <MenuItem x:Name="Save" Header="{DynamicResource menu.file.save}" InputGesture="Ctrl+S" />
+        <MenuItem x:Name="SaveAs" Header="{DynamicResource menu.file.saveAs}" InputGesture="Ctrl+Shift+S" />
+        <MenuItem Header="{DynamicResource menu.file.import}" IsEnabled="False" />
+        <MenuItem Header="{DynamicResource menu.file.export}" IsEnabled="False" />
+        <Separator />
         <MenuItem x:Name="SearchGame" Header="{DynamicResource menu.file.search}" InputGesture="Ctrl+F" />
         <Separator />
         <MenuItem x:Name="PickPed" Header="{DynamicResource menu.file.ped}" InputGesture="Ctrl+P" />
         <MenuItem x:Name="ImportPed" Header="{DynamicResource menu.file.importPed}" />
         <MenuItem x:Name="RemovePed" Header="{DynamicResource menu.file.removePed}" IsEnabled="False" />
         <Separator />
-        <MenuItem Header="{DynamicResource menu.file.save}" IsEnabled="False" />
-        <MenuItem Header="{DynamicResource menu.file.export}" IsEnabled="False" />
+        <MenuItem x:Name="PickProp" Header="{DynamicResource menu.file.prop}" />
+        <MenuItem x:Name="ImportProp" Header="{DynamicResource menu.file.importProp}" />
+        <MenuItem x:Name="RemoveProp" Header="{DynamicResource menu.file.removeProp}" IsEnabled="False" />
+        <MenuItem Header="{DynamicResource menu.file.propPlace}">
+          <MenuItem x:Name="PropRightHand" Header="{DynamicResource prop.rightHand}" ToggleType="Radio" IsChecked="True" />
+          <MenuItem x:Name="PropLeftHand" Header="{DynamicResource prop.leftHand}" ToggleType="Radio" />
+          <MenuItem x:Name="PropGround" Header="{DynamicResource prop.ground}" ToggleType="Radio" />
+        </MenuItem>
         <Separator />
         <MenuItem x:Name="Exit" Header="{DynamicResource menu.file.exit}" />
       </MenuItem>
@@ -107,7 +119,7 @@
                          HorizontalAlignment="Center" VerticalAlignment="Center" />
               <Grid x:Name="SkeletonProperties" RowDefinitions="Auto,*,Auto,Auto" IsVisible="False">
                 <TextBlock Classes="muted" Text="{DynamicResource panel.bones}" Margin="12,10,12,4" />
-                <TreeView x:Name="Bones" Grid.Row="1" Background="Transparent" />
+                <TreeView x:Name="Bones" SelectionMode="Multiple" Grid.Row="1" Background="Transparent" />
                 <GridSplitter Grid.Row="2" ResizeDirection="Rows" Background="{DynamicResource SplitterBack}" />
                 <ScrollViewer Grid.Row="3" MaxHeight="340">
                 <Panel Margin="12">

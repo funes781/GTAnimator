@@ -12,6 +12,21 @@ public sealed partial class Viewport
     private static readonly IPen HoverPen = new Pen(new SolidColorBrush(Color.Parse("#FFD84A")), 4, lineCap: PenLineCap.Round);
     private static readonly IBrush LabelBack = new SolidColorBrush(Color.Parse("#E0101010"));
 
+    // Lines and joints of the two sides of the body, by theme resource (see BoneSide).
+    private readonly Dictionary<string, (IBrush Joint, IPen Bone, IPen Thin)> _sides = new();
+
+    private void LoadSideColors()
+    {
+        foreach (var key in new[] { BoneSide.Left, BoneSide.Middle, BoneSide.Right })
+        {
+            var brush = Palette.Brush(this, key);
+            _sides[key] = (brush, new Pen(brush, 4, lineCap: PenLineCap.Round), new Pen(brush, 1.6));
+        }
+    }
+
+    private (IBrush Joint, IPen Bone, IPen Thin) SideColors(Skeleton skeleton, int bone) =>
+        _sides[BoneSide.Resource(skeleton.Bones[bone].Name)];
+
     private bool _showHelpers;
     private float[] _depths = [];
     private int _hover = -1;
@@ -26,7 +41,7 @@ public sealed partial class Viewport
 
     /// <summary>Only SKEL_ bones are the real body; a skeleton without that naming is shown whole.</summary>
     private bool IsVisibleBone(Skeleton skeleton, int bone) =>
-        _showHelpers || bone == _state!.SelectedBone || IsMain(skeleton, bone) || !IsMain(skeleton, 0);
+        _showHelpers || _state!.IsSelected(bone) || IsMain(skeleton, bone) || !IsMain(skeleton, 0);
 
     private static bool IsMain(Skeleton skeleton, int bone) => skeleton.Bones[bone].Name.StartsWith("SKEL_");
 
@@ -47,14 +62,17 @@ public sealed partial class Viewport
             if (!IsVisibleBone(skeleton, i)) continue;
             var parent = VisibleParent(skeleton, i);
             if (parent < 0) continue;
-            var pen = parent == _state!.SelectedBone ? SelectedPen : parent == _hover ? HoverPen : thin ? ThinPen : BonePen;
+            // The piece from the middle of the body to a limb (clavicle, thigh) takes the limb's color.
+            var middle = BoneSide.Resource(skeleton.Bones[parent].Name) == BoneSide.Middle;
+            var colors = SideColors(skeleton, middle ? i : parent);
+            var pen = _state!.IsSelected(parent) ? SelectedPen : parent == _hover ? HoverPen : thin ? colors.Thin : colors.Bone;
             context.DrawLine(pen, _joints[parent], _joints[i]);
         }
         for (var i = 0; i < _joints.Length; i++)
         {
             if (!IsVisibleBone(skeleton, i)) continue;
-            var (brush, size) = i == _state!.SelectedBone ? (Brushes.Orange, radius + 2)
-                : i == _hover ? (HoverPen.Brush!, radius + 2) : (JointFill, radius);
+            var (brush, size) = _state!.IsSelected(i) ? (Brushes.Orange, radius + 2)
+                : i == _hover ? (HoverPen.Brush!, radius + 2) : (SideColors(skeleton, i).Joint, radius);
             context.DrawEllipse(brush, null, _joints[i], size, size);
         }
     }

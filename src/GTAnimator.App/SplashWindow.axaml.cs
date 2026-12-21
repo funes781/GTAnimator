@@ -6,10 +6,11 @@ public partial class SplashWindow : Window
 {
     public SplashWindow() => InitializeComponent();
 
-    public async Task Step(double progress, string textKey)
+    /// <summary>Shows the next stage. The pause keeps a stage with no real work readable.</summary>
+    public async Task Step(double progress, string textKey, int pause = 500)
     {
         Status.Text = Loc.T(textKey);
         Progress.Value = progress;
-        await Task.Delay(500);
+        await Task.Delay(pause);
     }
 }

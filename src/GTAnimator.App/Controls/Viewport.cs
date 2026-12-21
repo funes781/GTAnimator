@@ -12,8 +12,8 @@ namespace GTAnimator.App.Controls;
 public sealed partial class Viewport : Control
 {
     private const float Near = 0.1f;
-    private IBrush Back = null!, JointFill = null!, FpsText = null!;
-    private IPen Grid = null!, BonePen = null!, ThinPen = null!;
+    private IBrush Back = null!, FpsText = null!;
+    private IPen Grid = null!;
     private static readonly Color Red = Color.Parse("#B4434E"), Green = Color.Parse("#6E9B2F"), Blue = Color.Parse("#3B74B5");
     private static readonly IPen AxisX = new Pen(new SolidColorBrush(Red), 1.3);
     private static readonly IPen AxisY = new Pen(new SolidColorBrush(Green), 1.3);
@@ -76,9 +76,7 @@ public sealed partial class Viewport : Control
     {
         Back = Palette.Brush(this, "ViewportBack");
         Grid = new Pen(Palette.Brush(this, "ViewportGrid"));
-        BonePen = new Pen(Palette.Brush(this, "BoneBone"), 4, lineCap: PenLineCap.Round);
-        ThinPen = new Pen(Palette.Brush(this, "BoneThin"), 1.2);
-        JointFill = Palette.Brush(this, "JointFill");
+        LoadSideColors();
         FpsText = Palette.Brush(this, "MutedText");
     }
 
@@ -135,6 +133,10 @@ public sealed partial class Viewport : Control
         if (_state?.Skeleton is not { } skeleton)
         {
             (_joints, _pose) = ([], []);
+            // A prop can be looked at before any skeleton is loaded.
+            _lift = 0;
+            _grounded = null;
+            DrawModels(context, null, []);
             return;
         }
 
@@ -152,23 +154,17 @@ public sealed partial class Viewport : Control
         _joints = inCamera.Select(Project).ToArray();
         _depths = inCamera.Select(p => p.Z).ToArray();
 
+        Matrix4x4[] bones = [];
         if (model is not null)
         {
-            var bones = new Matrix4x4[pose.Length];
+            bones = new Matrix4x4[pose.Length];
             for (var i = 0; i < pose.Length; i++)
             {
                 Matrix4x4.Invert(_bind[i], out var inverse);
                 bones[i] = inverse * pose[i];
             }
-            var scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
-            var size = PixelSize.FromSize(Bounds.Size, scale);
-            if (size.Width > 0 && size.Height > 0)
-            {
-                var focal = (float)(Math.Min(Bounds.Width, Bounds.Height) * 1.6 * scale);
-                var image = _renderer.Render(model, bones, Camera(), size, focal);
-                context.DrawImage(image, new Rect(Bounds.Size));
-            }
         }
+        DrawModels(context, model, bones);
 
         if (_showBones || _editBones) DrawBones(context, skeleton, model is not null);
         if (_moveBones) DrawArrows(context);
@@ -256,7 +252,8 @@ public sealed partial class Viewport : Control
         var properties = e.GetCurrentPoint(this).Properties;
         if (!properties.IsLeftButtonPressed && !properties.IsMiddleButtonPressed) return;
         _last = _pressed = e.GetPosition(this);
-        if (properties.IsLeftButtonPressed && (_moveBones ? TryGrabArrow(_pressed) : TryGrabRing(_pressed)))
+        // With Ctrl the click only selects, even on top of a ring or an arrow.
+        if (properties.IsLeftButtonPressed && !e.KeyModifiers.HasFlag(KeyModifiers.Control) && (_moveBones ? TryGrabArrow(_pressed) : TryGrabRing(_pressed)))
         {
             e.Pointer.Capture(this);
             return;
@@ -312,7 +309,9 @@ public sealed partial class Viewport : Control
         var at = e.GetPosition(this);
         if (Distance(at, _pressed) > 4) return;
         var bone = Pick(at);
-        if (bone >= 0) _state?.Select(bone);
+        if (bone < 0) return;
+        if (e.KeyModifiers.HasFlag(KeyModifiers.Control)) _state?.Toggle(bone);
+        else _state?.Select(bone);
     }
 
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)

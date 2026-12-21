@@ -28,7 +28,11 @@ public partial class MainWindow
         _state.BeginEdit();
         try
         {
-            return await _tools!.Call(name, arguments);
+            var result = await _tools!.Call(name, arguments);
+            // Ctrl+S has to write to the project the agent is working with, not to an older one.
+            if (name is "save_project" or "load_project" && arguments?["path"]?.GetValue<string>() is { } path)
+                UseProjectPath(Path.GetFullPath(path));
+            return result;
         }
         finally
         {
@@ -78,9 +82,9 @@ public partial class MainWindow
     private Task AutoNewAnimation(string name, int frames, int framesPerSecond) => Automate("busy.animation", async () =>
     {
         _ped ??= _state.Skeleton ?? (await GameLibrary.GtaV()).PedSkeleton();
-        _file = null;
-        Clips.IsVisible = false;
-        Title = "GTAnimator";
+        ForgetAnimationFile();
+        _projectPath = null;
+        Title = AppInfo.Title;
         Display(new AnimationClip(name, frames, framesPerSecond));
     });
 
