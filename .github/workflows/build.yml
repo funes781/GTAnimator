@@ -39,7 +39,7 @@ jobs:
       - name: Package
         shell: pwsh
         run: |
-          $name = "GTAnimator-${{ github.ref_type == 'tag' && github.ref_name || format('0.0.4-{0}', github.run_number) }}-win-x64"
+          $name = "GTAnimator-${{ github.ref_type == 'tag' && github.ref_name || format('0.0.5-{0}', github.run_number) }}-win-x64"
           New-Item -ItemType Directory $name | Out-Null
           Copy-Item publish/GTAnimator.exe $name
           Copy-Item publish-mcp/GTAnimator.Mcp.exe $name
@@ -57,7 +57,7 @@ jobs:
         if: github.ref_type == 'tag' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('v0.0.4-build.{0}', github.run_number) }}
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('v0.0.5-build.{0}', github.run_number) }}
           target_commitish: ${{ github.sha }}
           files: ${{ env.ARCHIVE }}
           generate_release_notes: true

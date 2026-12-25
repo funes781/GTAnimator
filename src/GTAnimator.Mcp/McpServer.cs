@@ -111,7 +111,7 @@ public sealed class McpServer(TextReader input, TextWriter output)
         {
             ["protocolVersion"] = requested is not null && SupportedVersions.Contains(requested) ? requested : SupportedVersions[0],
             ["capabilities"] = new JsonObject { ["tools"] = new JsonObject { ["listChanged"] = false } },
-            ["serverInfo"] = new JsonObject { ["name"] = "gtanimator", ["version"] = "0.0.4" },
+            ["serverInfo"] = new JsonObject { ["name"] = "gtanimator", ["version"] = "0.0.5" },
             ["instructions"] = Instructions,
         };
     }
