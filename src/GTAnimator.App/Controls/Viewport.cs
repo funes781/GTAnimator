@@ -309,7 +309,12 @@ public sealed partial class Viewport : Control
         var at = e.GetPosition(this);
         if (Distance(at, _pressed) > 4) return;
         var bone = Pick(at);
-        if (bone < 0) return;
+        if (bone < 0)
+        {
+            // Bones lie over the models; past them the click reaches the prop, or lets go of it.
+            _state?.SelectProp(HitProp(at));
+            return;
+        }
         if (e.KeyModifiers.HasFlag(KeyModifiers.Control)) _state?.Toggle(bone);
         else _state?.Select(bone);
     }

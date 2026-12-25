@@ -20,6 +20,8 @@ public partial class SettingsWindow : Window
             GameLibrary.Preload();
             ShowPaths();
         };
+        Textures.IsChecked = Settings.Current.ShowTextures;
+        Textures.IsCheckedChanged += (_, _) => Settings.Current.SetShowTextures(Textures.IsChecked == true);
         ResetKeys.Click += (_, _) =>
         {
             KeyMap.Reset();

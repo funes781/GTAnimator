@@ -9,6 +9,9 @@ public sealed class Args(JsonObject values)
 {
     public bool Has(string name) => values[name] is not null;
 
+    /// <summary>A nested value as it came.</summary>
+    public JsonNode? Node(string name) => values[name];
+
     public string Str(string name) =>
         OptStr(name) ?? throw new ArgumentException($"Missing required argument \"{name}\".");
 

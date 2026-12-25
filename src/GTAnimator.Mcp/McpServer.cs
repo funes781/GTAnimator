@@ -14,11 +14,24 @@ public sealed class McpServer(TextReader input, TextWriter output)
     private static readonly string[] SupportedVersions = ["2025-06-18", "2025-03-26", "2024-11-05"];
 
     private const string Instructions =
-        "GTAnimator edits GTA V animations. Start with `status`. Open something with `load_animation` (a dictionary from `list_animations`, " +
-        "e.g. \"anim@amb@nightclub@dancers@crowddance_groups@\") and/or `load_ped`, or begin with `new_animation`. " +
+        "GTAnimator edits GTA V animations. To make a new one: " +
+        "1) `load_ped` (e.g. mp_m_freemode_01, so there is a body to look at), 2) `new_animation` with the length in frames, " +
+        "3) `describe_ped` for the measurements, 4) `animate` with a few key poses: say where the hands and feet go and which way the palms face, " +
+        "not joint angles, 5) read the problems it reports and look at the result with `render` (several views; focus on a hand or the head for details), " +
+        "6) fix the key poses and call `animate` again, 7) `save_project`. " +
+        "Do not add walking unless the user asks for it: an animation about a prop or a gesture (carrying, holding, phoning, smoking) is made standing. " +
+        "If it is not clear whether the player walks during it, ASK. For a player who walks on their own, animate with `only` (e.g. [\"right_arm\"]), so the game's movement keeps playing (in FiveM: TaskPlayAnim flag 49). " +
+        "Never key a walk or run by hand: `load_animation` move_m@generic (clip \"walk\" or \"run\") and put your arms on it with `animate` and `only` (foot slides reported on a walk of the game are normal: leave the legs alone). " +
+        "For something carried or held use `list_props` and `attach_prop` after posing the hands. " +
+        "For something held from below (a TV under the arm, a tray), give the hand the shape \"hook\" with fingers down and the palm towards the object, " +
+        "read the knuckles (`get_pose` with all, SKEL_R_Finger10 to 40) and place the object so its lower edge rests on them; then look at it with `render`, not only at `check_animation`. " +
+        "To crouch, jump, lie down or hang, move or turn the bone \"pelvis\" in `animate` (it carries the whole body) and use `plant_feet` when the feet stay put. " +
+        "Hand and foot directions are always the world's, also when the ped is turned over. " +
+        "Good animation: start and end relaxed, ease in and out (the default), let the head and torso move a little with the arms, " +
+        "offset the wrist and head by a few frames, keep elbows slightly out from the body, and keep feet planted when the body moves. " +
+        "To change an existing animation (`load_animation` from `list_animations`, or `load_project`) use `rotate_bone` for offsets and `animate` for new poses in a frame range. " +
         "Bones can be named loosely (\"right upper arm\", \"left elbow\", \"SKEL_R_Hand\"). " +
-        "To pose or move a limb use `rotate_bone` (a turn on top of the current pose) and then verify with `get_bone` or `get_pose`. " +
-        "World space: X points to the ped's left, Y to its back, Z up (peds face -Y); with space=world you can say right, left, forward, back, up, down. Angles in degrees, right-hand rule. " +
+        "Right, left and forward are always the ped's own; positions have X to the ped's left, Y to its back, Z up. Angles in degrees. " +
         "Every edit can be reverted with `undo`. When the GTAnimator app is open, edits appear in it immediately.";
 
     private readonly SemaphoreSlim _write = new(1, 1);
@@ -135,7 +148,17 @@ public sealed class McpServer(TextReader input, TextWriter output)
                 _app = null;
                 result = await Local.Call(name, arguments);
             }
-            return Reply(result.ToJsonString(new JsonSerializerOptions { WriteIndented = true }), false);
+            // A picture travels as image content, so the model can look at it, not as a long text.
+            string? image = null;
+            if (result is JsonObject fields && fields.TryGetPropertyValue(ToolSet.ImageField, out var picture))
+            {
+                image = picture?.GetValue<string>();
+                fields.Remove(ToolSet.ImageField);
+            }
+            var reply = Reply(result.ToJsonString(new JsonSerializerOptions { WriteIndented = true }), false);
+            if (image is not null)
+                reply["content"]!.AsArray().Add(new JsonObject { ["type"] = "image", ["data"] = image, ["mimeType"] = "image/png" });
+            return reply;
         }
         catch (Exception e) when (e is ArgumentException or InvalidOperationException or InvalidDataException
                                       or FileNotFoundException or KeyNotFoundException or IOException or FormatException)

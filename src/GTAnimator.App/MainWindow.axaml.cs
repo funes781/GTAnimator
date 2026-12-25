@@ -49,6 +49,8 @@ public partial class MainWindow : Window
         TitleBar.PointerPressed += OnTitleBarPressed;
 
         _state.Changed += Refresh;
+        Settings.ViewChanged += View.InvalidateVisual;
+        SetUpPropPanel();
         _state.SelectionChanged += ShowSelectionInTree;
         Bones.SelectionChanged += (_, _) =>
         {
@@ -80,9 +82,9 @@ public partial class MainWindow : Window
         PickProp.Click += async (_, _) => await PickPropFromGame();
         ImportProp.Click += async (_, _) => await ImportPropFromDisk();
         RemoveProp.Click += (_, _) => UseProp(null);
-        PropRightHand.Click += (_, _) => View.PropPlace = PropPlace.RightHand;
-        PropLeftHand.Click += (_, _) => View.PropPlace = PropPlace.LeftHand;
-        PropGround.Click += (_, _) => View.PropPlace = PropPlace.Ground;
+        PropRightHand.Click += (_, _) => PlaceProp(PropPlace.RightHand);
+        PropLeftHand.Click += (_, _) => PlaceProp(PropPlace.LeftHand);
+        PropGround.Click += (_, _) => PlaceProp(PropPlace.Ground);
         ShowBones.Click += (_, _) => View.ShowBones = ShowBones.IsChecked;
         ShowHelpers.Click += (_, _) => View.ShowHelpers = ShowHelpers.IsChecked;
         OpenFile.Click += async (_, _) => await OpenFromDisk();
@@ -224,10 +226,26 @@ public partial class MainWindow : Window
 
     private Task LoadProp(Func<PropModel> load) => Run("busy.prop", async () => UseProp(await Task.Run(load)));
 
+    /// <summary>A place picked in the menu replaces an exact one set by an AI agent or a project.</summary>
+    private void PlaceProp(PropPlace place)
+    {
+        View.Attachment = null;
+        View.PropPlace = place;
+        RefreshProp();
+    }
+
     private void UseProp(PropModel? prop)
     {
         View.Prop = prop;
-        RemoveProp.IsEnabled = prop is not null;
+        View.Attachment = null;
+        if (prop is null) _state.SelectProp(false);
+        RefreshProp();
+    }
+
+    /// <summary>A prop that came with a project or from an AI agent belongs to it and leaves with it.</summary>
+    private void DropDocumentProp()
+    {
+        if (View.Prop is not null && (_projectPath is not null || View.Attachment is not null)) UseProp(null);
     }
 
     private async Task OpenFromDisk()
@@ -350,6 +368,7 @@ public partial class MainWindow : Window
         });
 
         (_file, _ped) = (file, ped);
+        DropDocumentProp();
         _projectPath = null;
         _refreshing = true;
         Clips.ItemsSource = file.Clips;
@@ -404,7 +423,7 @@ public partial class MainWindow : Window
         Bones.Items.Clear();
         _items.Clear();
         var bones = _state.Skeleton?.Bones;
-        NoSkeleton.IsVisible = bones is null;
+        NoSkeleton.IsVisible = bones is null && View.Prop is null;
         SkeletonProperties.IsVisible = bones is not null;
         if (bones is null) return;
 
@@ -464,6 +483,7 @@ public partial class MainWindow : Window
         RemoveKey.IsEnabled = _state.Selection.Any(b => _state.Clip.HasKey(b, _state.CurrentFrame));
         FrameText.Text = $"{_state.CurrentFrame} / {_state.Clip.FrameCount - 1}";
         _refreshing = false;
+        RefreshProp();
     }
 
     private void InsertKey()
@@ -637,6 +657,8 @@ public partial class MainWindow : Window
             case "nextFrame": _state.Seek(_state.CurrentFrame + 1); break;
             case "resetCamera": View.ResetCamera(); break;
             case "insertKey": InsertKey(); break;
+            // The same key takes away the selected prop.
+            case "deleteKey" when _state.PropSelected: UseProp(null); break;
             case "deleteKey": DeleteKey(); break;
             case "move" when View.EditBones: SetBoneTool(true); break;
             case "rotate" when View.EditBones: SetBoneTool(false); break;

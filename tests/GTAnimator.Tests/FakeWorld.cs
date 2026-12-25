@@ -25,6 +25,19 @@ public sealed class FakeWorld : IWorld
     public Skeleton? Skeleton { get; }
     public AnimationClip Clip { get; private set; } = new("test", 31, 30);
     public string? PedName => null;
+    public PedModel? Model => null;
+    public PropModel? Prop => null;
+    public PropAttachment? Attachment => null;
+    public Task<IReadOnlyList<string>> PropNames() => Task.FromResult<IReadOnlyList<string>>([]);
+    public Task LoadProp(string nameOrPath) => Task.CompletedTask;
+
+    public void AttachProp(PropAttachment attachment)
+    {
+    }
+
+    public void RemoveProp()
+    {
+    }
     public string? Source => null;
     public int CurrentFrame { get; private set; }
     public int SelectedBone { get; private set; } = -1;

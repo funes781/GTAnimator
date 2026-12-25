@@ -35,24 +35,39 @@ public static class PedSource
                 ? YftSkeleton.ReadXml(XDocument.Load(yft).Root!)
                 : YftSkeleton.Read(Resource.FromLooseFile(File.ReadAllBytes(yft)));
 
+        var textures = TextureFiles.Beside(paths);
         var drawables = new List<DrawableData>();
         foreach (var path in paths)
         {
+            if (path.EndsWith(".ytd", StringComparison.OrdinalIgnoreCase)) continue; // already among the textures
             if (!Is(path, ".ydd") && !Is(path, ".yft"))
                 throw new InvalidDataException($"{Path.GetFileName(path)}: not a model file (.ydd / .yft).");
             if (IsXml(path))
-                drawables.AddRange(Drawables.FromXml(XDocument.Load(path).Root!, map));
+                drawables.AddRange(Drawables.FromXml(XDocument.Load(path).Root!, map,
+                    Path.GetDirectoryName(Path.GetFullPath(path))));
             else
             {
                 var resource = Resource.FromLooseFile(File.ReadAllBytes(path));
                 drawables.AddRange(Is(path, ".yft")
-                    ? Drawables.Fragment(resource, map)
-                    : Drawables.Dictionary(resource, map, skeleton));
+                    ? Drawables.Fragment(resource, map, textures)
+                    : Drawables.Dictionary(resource, map, skeleton, textures)
+                        .Select(d => Dress(d, textures)));
             }
         }
 
         var name = Path.GetFileName(yft ?? paths[0]).Split('.')[0];
         return Build(name, skeleton, drawables);
+    }
+
+    /// <summary>A component whose texture was not found by name gets the first one made for it, e.g. head_diff_000_a.</summary>
+    internal static DrawableData Dress(DrawableData drawable, TextureFiles textures)
+    {
+        var parts = drawable.Name.Split('_');
+        if (parts.Length < 2 || drawable.Meshes.All(m => m.Texture is not null)) return drawable;
+        var fallback = textures.FirstNamed($"{parts[0]}_diff_{parts[1]}");
+        return fallback is null
+            ? drawable
+            : drawable with { Meshes = drawable.Meshes.Select(m => m.Texture is null ? m with { Texture = fallback } : m).ToList() };
     }
 
     /// <summary>Takes the first variant of every body part.</summary>

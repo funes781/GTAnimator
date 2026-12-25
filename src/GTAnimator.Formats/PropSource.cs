@@ -12,15 +12,17 @@ public static class PropSource
         var file = Path.GetFileName(path);
         var name = file.Split('.')[0];
         if (file.EndsWith(".ydr.xml", StringComparison.OrdinalIgnoreCase))
-            return Build(name, Drawables.FromXml(XDocument.Load(path).Root!, []));
+            return Build(name, Drawables.FromXml(XDocument.Load(path).Root!, [],
+                Path.GetDirectoryName(Path.GetFullPath(path)))) with { Source = Path.GetFullPath(path) };
         if (file.EndsWith(".ydr", StringComparison.OrdinalIgnoreCase))
-            return FromResource(name, Resource.FromLooseFile(File.ReadAllBytes(path)));
+            return FromResource(name, Resource.FromLooseFile(File.ReadAllBytes(path)), TextureFiles.Beside([path]))
+                with { Source = Path.GetFullPath(path) };
         throw new InvalidDataException($"{file}: not a prop file (.ydr / .ydr.xml).");
     }
 
     // A prop is drawn as one rigid object, so no bone numbers are translated.
-    internal static PropModel FromResource(string name, Resource resource) =>
-        Build(name, [Drawables.Single(resource)]);
+    internal static PropModel FromResource(string name, Resource resource, TextureFiles textures) =>
+        Build(name, [Drawables.Single(resource, textures)]);
 
     private static PropModel Build(string name, List<DrawableData> drawables)
     {

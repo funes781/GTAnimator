@@ -66,6 +66,19 @@ public partial class MainWindow
         UsePed(await Task.Run(() => game.LoadPed(exact)));
     });
 
+    private Task AutoLoadProp(string nameOrPath) => Automate("busy.prop", async () =>
+    {
+        if (File.Exists(nameOrPath))
+        {
+            UseProp(await Task.Run(() => PropSource.FromFile(nameOrPath)));
+            return;
+        }
+        var game = await GameLibrary.GtaV();
+        var exact = game.PropNames.FirstOrDefault(n => n.Equals(nameOrPath, StringComparison.OrdinalIgnoreCase))
+            ?? throw new ArgumentException($"No prop or file \"{nameOrPath}\". Use list_props to search.");
+        UseProp(await Task.Run(() => game.LoadProp(exact)));
+    });
+
     private Task AutoLoadAnimation(string dictionaryOrPath, string? clip) => Automate("busy.animation", async () =>
     {
         if (File.Exists(dictionaryOrPath))
@@ -83,6 +96,7 @@ public partial class MainWindow
     {
         _ped ??= _state.Skeleton ?? (await GameLibrary.GtaV()).PedSkeleton();
         ForgetAnimationFile();
+        DropDocumentProp();
         _projectPath = null;
         Title = AppInfo.Title;
         Display(new AnimationClip(name, frames, framesPerSecond));
@@ -95,6 +109,7 @@ public partial class MainWindow
         public Skeleton? Skeleton => window._state.Skeleton;
         public AnimationClip Clip => window._state.Clip;
         public string? PedName => window._model?.Name;
+        public PedModel? Model => window._model;
         public string? Source => window._file?.Name;
         public int CurrentFrame => window._state.CurrentFrame;
         public int SelectedBone => window._state.SelectedBone;
@@ -105,6 +120,22 @@ public partial class MainWindow
         public async Task<IReadOnlyList<string>> AnimationNames() => (await GameLibrary.GtaV()).AnimationNames;
 
         public Task LoadPed(string name) => window.AutoLoadPed(name);
+
+        public PropModel? Prop => window.View.Prop;
+
+        public PropAttachment? Attachment => window.View.Attachment;
+
+        public async Task<IReadOnlyList<string>> PropNames() => (await GameLibrary.GtaV()).PropNames;
+
+        public Task LoadProp(string nameOrPath) => window.AutoLoadProp(nameOrPath);
+
+        public void AttachProp(PropAttachment attachment)
+        {
+            window.View.Attachment = attachment;
+            window.RefreshProp();
+        }
+
+        public void RemoveProp() => window.UseProp(null);
 
         public Task LoadAnimation(string dictionaryOrPath, string? clip) => window.AutoLoadAnimation(dictionaryOrPath, clip);
 

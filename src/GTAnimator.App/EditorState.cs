@@ -21,6 +21,18 @@ public sealed class EditorState
 
     public bool IsSelected(int bone) => _selection.Contains(bone);
 
+    /// <summary>The prop is what is selected; bones and the prop are never selected together.</summary>
+    public bool PropSelected { get; private set; }
+
+    public void SelectProp(bool selected)
+    {
+        if (PropSelected == selected) return;
+        PropSelected = selected;
+        if (selected) _selection.Clear();
+        SelectionChanged?.Invoke();
+        Changed?.Invoke();
+    }
+
     /// <summary>The selected bones that do not hang on another selected one.</summary>
     public IEnumerable<int> TopSelection => _selection.Where(bone =>
     {
@@ -48,6 +60,7 @@ public sealed class EditorState
         Clip = clip;
         Frame = 0;
         _selection.Clear();
+        PropSelected = false;
         // Another clip or skeleton: the old history does not apply to it.
         _undo.Clear();
         _redo.Clear();
@@ -76,6 +89,7 @@ public sealed class EditorState
     {
         var next = bones.Distinct().ToList();
         if (next.SequenceEqual(_selection)) return;
+        if (next.Count > 0) PropSelected = false;
         _selection.Clear();
         _selection.AddRange(next);
         SelectionChanged?.Invoke();
