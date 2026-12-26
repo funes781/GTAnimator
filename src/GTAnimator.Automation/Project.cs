@@ -55,6 +55,17 @@ public static class Project
                 ["tracks"] = tracks,
             },
         };
+        if (world.Prop is { } prop)
+        {
+            var entry = new JsonObject { ["name"] = prop.Source };
+            if (world.Attachment is { } a)
+            {
+                entry["bone"] = a.BoneTag;
+                entry["position"] = new JsonArray(a.Position.X, a.Position.Y, a.Position.Z);
+                entry["rotation"] = new JsonArray(a.Rotation.X, a.Rotation.Y, a.Rotation.Z, a.Rotation.W);
+            }
+            document["prop"] = entry;
+        }
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, document.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
     }
@@ -105,7 +116,28 @@ public static class Project
             }
         }
         world.ReplaceClip(clip);
+        // A project is the whole scene: the prop of whatever was open before does not stay.
+        world.RemoveProp();
+        if (root["prop"] is JsonObject prop) await LoadPropEntry(world, prop, path);
         if (skipped > 0)
             Console.Error.WriteLine($"Project {Path.GetFileName(path)}: {skipped} track(s) do not exist on this skeleton and were skipped.");
+    }
+
+    private static async Task LoadPropEntry(IWorld world, JsonObject entry, string project)
+    {
+        try
+        {
+            await world.LoadProp(entry["name"]!.GetValue<string>());
+            if (entry["bone"] is null) return;
+            float[] Numbers(string name) => entry[name]!.AsArray().Select(n => n!.GetValue<float>()).ToArray();
+            var (p, r) = (Numbers("position"), Numbers("rotation"));
+            world.AttachProp(new PropAttachment(entry["bone"]!.GetValue<ushort>(), new Vector3(p[0], p[1], p[2]),
+                new Quaternion(r[0], r[1], r[2], r[3])));
+        }
+        catch (Exception e) when (e is ArgumentException or IOException or InvalidDataException or InvalidOperationException)
+        {
+            // The animation is what matters; a prop file that moved away must not stop it from opening.
+            Console.Error.WriteLine($"Project {Path.GetFileName(project)}: the prop could not be loaded: {e.Message}");
+        }
     }
 }

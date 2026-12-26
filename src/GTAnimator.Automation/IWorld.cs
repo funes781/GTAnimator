@@ -15,6 +15,9 @@ public interface IWorld
     AnimationClip Clip { get; }
     string? PedName { get; }
 
+    /// <summary>The mesh of the loaded ped, for pictures; null when only the skeleton is known.</summary>
+    PedModel? Model { get; }
+
     /// <summary>The dictionary or file the clip came from, if any.</summary>
     string? Source { get; }
 
@@ -28,6 +31,20 @@ public interface IWorld
     IReadOnlyList<string> Clips { get; }
 
     Task LoadPed(string name);
+
+    /// <summary>The object the ped holds, if any.</summary>
+    PropModel? Prop { get; }
+
+    /// <summary>How the prop sits on the ped; null when it is placed the default way.</summary>
+    PropAttachment? Attachment { get; }
+
+    Task<IReadOnlyList<string>> PropNames();
+
+    /// <summary>Loads a prop from the game by name, or a .ydr / .ydr.xml file.</summary>
+    Task LoadProp(string nameOrPath);
+
+    void AttachProp(PropAttachment attachment);
+    void RemoveProp();
 
     /// <summary>Loads a dictionary from the game (name without .ycd) or a .ycd / .ycd.xml file path.</summary>
     Task LoadAnimation(string dictionaryOrPath, string? clip);

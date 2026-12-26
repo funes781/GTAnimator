@@ -15,8 +15,20 @@ public sealed class Settings
     public string? Theme { get; set; }
     public string? GtaVPath { get; set; }
     public string? Rdr2Path { get; set; }
+    /// <summary>Whether the view draws models with their textures.</summary>
+    public bool ShowTextures { get; set; } = true;
     /// <summary>Changed shortcuts: action id to key name.</summary>
     public Dictionary<string, string>? Keys { get; set; }
+
+    /// <summary>Raised when something the view draws with changes.</summary>
+    public static event Action? ViewChanged;
+
+    public void SetShowTextures(bool show)
+    {
+        ShowTextures = show;
+        Save();
+        ViewChanged?.Invoke();
+    }
 
     /// <summary>Whether there is at least one path and every saved one points to an installed game.</summary>
     public bool HasValidPaths()

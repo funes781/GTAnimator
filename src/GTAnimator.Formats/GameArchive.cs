@@ -12,11 +12,14 @@ public sealed class GameArchive
     private readonly List<RpfResource> _pedModels;
     private readonly Dictionary<string, (RpfResource Skeleton, List<RpfResource> Meshes)> _peds;
     private readonly Dictionary<string, RpfResource> _props;
+    private readonly ILookup<string, RpfResource> _textures; // texture dictionaries by the folder they lie in
     private Skeleton? _pedSkeleton;
 
     private GameArchive(string folder, Dictionary<string, RpfResource> animations, List<RpfResource> pedModels,
-        Dictionary<string, (RpfResource Skeleton, List<RpfResource> Meshes)> peds, Dictionary<string, RpfResource> props)
+        Dictionary<string, (RpfResource Skeleton, List<RpfResource> Meshes)> peds, Dictionary<string, RpfResource> props,
+        ILookup<string, RpfResource> textures)
     {
+        _textures = textures;
         _peds = peds;
         _props = props;
         PropNames = props.Keys.Order(StringComparer.OrdinalIgnoreCase).ToList();
@@ -50,6 +53,7 @@ public sealed class GameArchive
         var props = new Dictionary<string, RpfResource>(StringComparer.OrdinalIgnoreCase);
         // Files from ped directories: path -> resource (later ones override earlier ones).
         var files = new Dictionary<string, RpfResource>(StringComparer.OrdinalIgnoreCase);
+        var textures = new Dictionary<string, RpfResource>(StringComparer.OrdinalIgnoreCase);
         // Archives in update\ override the base ones, so they come last. The mods\ folder is skipped.
         var archives = Directory.EnumerateFiles(folder, "*.rpf", SearchOption.AllDirectories)
             .Select(path => (path, relative: Path.GetRelativePath(folder, path)))
@@ -71,6 +75,9 @@ public sealed class GameArchive
                     if (resource.Name.EndsWith(".ydr", StringComparison.OrdinalIgnoreCase))
                         props[resource.Name[..^4]] = resource;
 
+                    if (resource.Name.EndsWith(".ytd", StringComparison.OrdinalIgnoreCase))
+                        textures[resource.Folder + "/" + resource.Name] = resource;
+
                     if (resource.Name.EndsWith(".ycd", StringComparison.OrdinalIgnoreCase))
                         animations[resource.Name[..^4]] = resource;
                     else if (PedModels.Contains(resource.Name, StringComparer.OrdinalIgnoreCase))
@@ -84,7 +91,8 @@ public sealed class GameArchive
         }
 
         if (animations.Count == 0) throw new InvalidDataException($"No animation files found in {folder}.");
-        return new GameArchive(folder, animations, models, FindPeds(files.Values), props);
+        return new GameArchive(folder, animations, models, FindPeds(files.Values), props,
+            textures.Values.ToLookup(f => f.Folder, StringComparer.OrdinalIgnoreCase));
     }
 
     /// <summary>A ped is a .yft next to a .ydd of the same name or a directory of components.</summary>
@@ -115,17 +123,32 @@ public sealed class GameArchive
         var files = meshes.Count == 1 ? meshes : meshes
             .GroupBy(f => f.Name.Split('_')[0], StringComparer.OrdinalIgnoreCase)
             .Select(g => g.OrderBy(f => f.Name, StringComparer.OrdinalIgnoreCase).First());
+        // A ped's textures lie in <name>.ytd beside the skeleton, or one per file in its folder of components.
+        var textures = Files(_textures[yft.Folder].Where(f => f.Name.Equals(name + ".ytd", StringComparison.OrdinalIgnoreCase))
+            .Concat(_textures[yft.Folder + "/" + name]).Concat(_textures[yft.Folder + "/" + name + ".rpf"]));
         var drawables = new List<DrawableData>();
         foreach (var file in files)
         {
-            var found = Drawables.Dictionary(file.Open(), map, skeleton);
+            var found = Drawables.Dictionary(file.Open(), map, skeleton, textures);
             // In single component files the model name is sometimes empty; the file name gives it then.
-            drawables.AddRange(found.Select(d => d.Name.Length > 0 ? d : d with { Name = file.Name[..^4].ToLowerInvariant() }));
+            drawables.AddRange(found.Select(d => d.Name.Length > 0 ? d : d with { Name = file.Name[..^4].ToLowerInvariant() })
+                .Select(d => PedSource.Dress(d, textures)));
         }
         return PedSource.Build(name, skeleton, drawables);
     }
 
-    public PropModel LoadProp(string name) => PropSource.FromResource(name, _props[name].Open());
+    public PropModel LoadProp(string name)
+    {
+        var drawable = _props[name];
+        // Textures a prop does not carry itself are in a dictionary of its archive, often one named like it.
+        var textures = Files(_textures[drawable.Folder].OrderByDescending(f =>
+            f.Name.StartsWith(name + ".", StringComparison.OrdinalIgnoreCase) ||
+            f.Name.StartsWith(name + "+", StringComparison.OrdinalIgnoreCase)));
+        return PropSource.FromResource(name, drawable.Open(), textures);
+    }
+
+    private static TextureFiles Files(IEnumerable<RpfResource> files) =>
+        new(files.Select(f => (f.Name[..^4], (Func<Resource>)f.Open)));
 
     public AnimationFile OpenAnimation(string name) =>
         AnimationFile.FromResource(name + ".ycd", _animations[name].Open());

@@ -10,7 +10,7 @@ public sealed record ToolInfo(string Name, string Description, JsonObject InputS
 /// The operations an AI or script can run on the open animation. One set of tools serves the MCP server, the
 /// running desktop app and tests, so they all behave identically.
 /// </summary>
-public sealed class ToolSet
+public sealed partial class ToolSet
 {
     private const int HistoryLimit = 100;
 
@@ -51,6 +51,7 @@ public sealed class ToolSet
             false, async a =>
             {
                 await world.LoadAnimation(a.Str("dictionary"), a.OptStr("clip"));
+                world.RemoveProp();
                 Reset();
                 var result = Status();
                 result["clips"] = new JsonArray(world.Clips.Take(200).Select(c => (JsonNode)c).ToArray());
@@ -71,6 +72,7 @@ public sealed class ToolSet
                 if (frames is < 2 or > 10000) throw new ArgumentException("\"frames\" must be between 2 and 10000.");
                 if (fps is < 1 or > 120) throw new ArgumentException("\"fps\" must be between 1 and 120.");
                 await world.NewAnimation(a.OptStr("name") ?? "new_animation", frames, fps);
+                world.RemoveProp();
                 Reset();
                 return Status();
             });
@@ -86,7 +88,7 @@ public sealed class ToolSet
             true, a => Task.FromResult<JsonNode>(GetBone(a)));
 
         Define("rotate_bone",
-            "Turns a bone by an angle around an axis, on top of its current pose. This is the tool for \"rotate the arm 90 degrees\". " +
+            "Turns a bone by an angle around an axis, on top of its current pose. This is the tool for \"rotate the arm 90 degrees\"; to make a whole movement use `animate`. " +
             "Positive angles are counter-clockwise looking at the origin from the axis tip (right-hand rule). Axes: x, y, z of the chosen space; in the world X points to the ped's left, Y to its back and Z up (a ped faces -Y), so in world space it is easier to say right, left, forward, back, up, down. " +
             "With only `frame` it changes that one frame; with `end_frame` it changes every frame in the range; `ramp` makes the turn grow smoothly from 0 to the full angle over the range; " +
             "`hold` keeps the full angle on all frames after the range. Use get_bone afterwards to check the result.",
@@ -108,7 +110,7 @@ public sealed class ToolSet
                 ("end_frame", "integer", "Last frame of the range (default: same as frame).", false)),
             false, a => Task.FromResult(SetRotation(a)));
 
-        Define("set_bone_position", "Sets the local position (relative to the parent bone) of a bone on one frame or a range. Mainly for the root or pelvis to move the whole ped.",
+        Define("set_bone_position", "Sets the local position (relative to the parent bone) of a bone on one frame or a range. To move the whole ped use SKEL_ROOT: in GTA skeletons the spine does not hang on the pelvis, so moving the pelvis moves only the legs.",
             Schema(("bone", "string", "Bone name or description.", true),
                 ("x", "number", "X position.", true), ("y", "number", "Y position.", true), ("z", "number", "Z position.", true),
                 ("frame", "integer", "First frame (default: the current frame).", false),
@@ -160,6 +162,8 @@ public sealed class ToolSet
                 Reset();
                 return Status();
             });
+
+        DefineAuthoring();
     }
 
     public IEnumerable<ToolInfo> Tools => _tools.Values.Select(t => t.Info);
@@ -332,6 +336,7 @@ public sealed class ToolSet
                 ["name"] = bone.Name,
                 ["parent"] = bone.Parent < 0 ? null : skeleton.Bones[bone.Parent].Name,
                 ["keys"] = _world.Clip.KeyFrames(i).Count,
+                ["rest_rotation_degrees"] = Args.Vec(Angles.FromQuaternion(bone.Rotation)),
             });
         }
         return new JsonObject { ["count"] = bones.Count, ["bones"] = bones };
@@ -373,6 +378,8 @@ public sealed class ToolSet
         var degrees = (float)a.Num("degrees");
         var space = Rig.Space(a.OptStr("space"));
         var axis = Rig.Axis(a.Str("axis"), space);
+        // World axes are the ped's own: in animations of the game it faces the other way than in the rest pose.
+        if (space == RotationSpace.World) axis = Vector3.Transform(axis, Pose.Heading(RequireSkeleton(), _world.Clip));
         var (start, end) = Range(a);
         var ramp = a.Bool("ramp", false);
         var hold = a.Bool("hold", false);
@@ -383,6 +390,13 @@ public sealed class ToolSet
         Edit(() => Rig.Rotate(skeleton, clip, bone, axis, degrees, space, start, end, ramp, hold));
 
         var last = hold ? clip.FrameCount - 1 : end;
+        // The turned joint itself stays in place; what moves is the end of the chain hanging on it.
+        var tip = bone;
+        while (Enumerable.Range(0, skeleton.Bones.Count).FirstOrDefault(
+                   i => skeleton.Bones[i].Parent == tip && IsSkeletal(skeleton.Bones[i]), -1) is var next and >= 0 &&
+               !skeleton.Bones[tip].Name.EndsWith("Hand", StringComparison.OrdinalIgnoreCase) &&
+               !skeleton.Bones[tip].Name.EndsWith("Foot", StringComparison.OrdinalIgnoreCase))
+            tip = next;
         return new JsonObject
         {
             ["bone"] = skeleton.Bones[bone].Name,
@@ -391,7 +405,8 @@ public sealed class ToolSet
             ["space"] = space.ToString().ToLowerInvariant(),
             ["frames"] = new JsonObject { ["from"] = start, ["to"] = last, ["count"] = last - start + 1 },
             ["local_rotation_degrees_at_end"] = Args.Vec(Angles.FromQuaternion(Rig.LocalRotation(skeleton, clip, bone, last))),
-            ["world_position_at_end"] = Args.Vec(Rig.WorldPosition(skeleton, clip, bone, last)),
+            ["moved_joint"] = skeleton.Bones[tip].Name,
+            ["moved_joint_position_at_end"] = Args.Vec(Rig.WorldPosition(skeleton, clip, tip, last)),
         };
     }
 
@@ -458,7 +473,7 @@ public sealed class ToolSet
         var frame = a.OptInt("frame") ?? _world.CurrentFrame;
         CheckFrame(frame);
         var all = a.Bool("all", false);
-        var world = skeleton.World(_world.Clip, frame);
+        var world = Pose.Facing(skeleton, _world.Clip, frame, Pose.Heading(skeleton, _world.Clip)).World();
         var joints = new JsonObject();
         for (var i = 0; i < skeleton.Bones.Count; i++)
         {
@@ -466,6 +481,13 @@ public sealed class ToolSet
             if (!IsSkeletal(bone) || (!all && bone.Name.Contains("Finger", StringComparison.OrdinalIgnoreCase))) continue;
             joints[bone.Name] = Args.Vec(world[i].Translation);
         }
-        return new JsonObject { ["frame"] = frame, ["units"] = "meters in model space: X to the ped's left, Y to its back, Z up", ["joints"] = joints };
+        return new JsonObject
+        {
+            ["frame"] = frame,
+            ["units"] = "meters, as the ped sees it: X to its left, Y to its back, Z up",
+            ["joints"] = joints,
+            ["hands"] = Inspector.Hands(new Body(skeleton),
+                Pose.Facing(skeleton, _world.Clip, frame, Pose.Heading(skeleton, _world.Clip))),
+        };
     }
 }

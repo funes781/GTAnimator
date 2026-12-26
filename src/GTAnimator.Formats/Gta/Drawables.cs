@@ -11,26 +11,27 @@ internal sealed record DrawableData(string Name, List<Mesh> Meshes);
 internal static class Drawables
 {
     /// <summary>Model dictionary (.ydd).</summary>
-    public static List<DrawableData> Dictionary(Resource r, int[] fileToBone, Skeleton? ped = null)
+    public static List<DrawableData> Dictionary(Resource r, int[] fileToBone, Skeleton? ped = null,
+        TextureFiles? textures = null)
     {
         var list = r.Pointer(0x30);
         var result = new List<DrawableData>();
         for (int i = 0, count = r.U16(0x38); i < count; i++)
         {
             var at = r.Pointer(list + i * 8);
-            if (at != 0) result.Add(Read(r, at, fileToBone, Tags(ped)));
+            if (at != 0) result.Add(Read(r, at, fileToBone, Tags(ped), textures));
         }
         return result;
     }
 
     /// <summary>A lone model (.ydr): the resource starts with it.</summary>
-    public static DrawableData Single(Resource r) => Read(r, 0, [], null);
+    public static DrawableData Single(Resource r, TextureFiles? textures = null) => Read(r, 0, [], null, textures);
 
     /// <summary>The model embedded in a .yft, if any.</summary>
-    public static List<DrawableData> Fragment(Resource r, int[] fileToBone)
+    public static List<DrawableData> Fragment(Resource r, int[] fileToBone, TextureFiles? textures = null)
     {
         var at = r.Pointer(0x30);
-        return at == 0 ? [] : [Read(r, at, fileToBone, null)];
+        return at == 0 ? [] : [Read(r, at, fileToBone, null, textures)];
     }
 
     private static Dictionary<ushort, int>? Tags(Skeleton? ped) =>
@@ -49,8 +50,54 @@ internal static class Drawables
         return result;
     }
 
-    private static DrawableData Read(Resource r, int at, int[] fileToBone, Dictionary<ushort, int>? tags)
+    private const uint DiffuseSampler = 0xF1FE2B71;
+
+    /// <summary>What each shader of a model draws with: its color texture, taken from the model itself or the files.</summary>
+    private static List<(Texture? Texture, bool CutOut)> Materials(Resource r, int group, TextureFiles? files)
     {
+        var result = new List<(Texture?, bool)>();
+        if (group == 0 || files is null) return result;
+        try
+        {
+            var embedded = r.Pointer(group + 8);
+            var own = embedded != 0 ? TextureFiles.Entries(r, embedded) : [];
+            var shaders = r.Pointer(group + 0x10);
+            for (int i = 0, count = r.U16(group + 0x18); i < count; i++)
+            {
+                var shader = r.Pointer(shaders + i * 8);
+                var parameters = r.Pointer(shader);
+                int total = r.U8(shader + 0x10), values = 0;
+                // The names of the parameters follow them and their values (16 bytes per vector).
+                for (var p = 0; p < total; p++) values += r.U8(parameters + p * 16) * 16;
+                var names = parameters + total * 16 + values;
+
+                string? diffuse = null;
+                for (var p = 0; p < total; p++)
+                {
+                    // Type 0 is a texture; the others are numbers.
+                    if (r.U8(parameters + p * 16) != 0 || r.U32(names + p * 4) != DiffuseSampler) continue;
+                    var texture = r.Pointer(parameters + p * 16 + 8);
+                    if (texture != 0) diffuse = r.String(r.Pointer(texture + 0x28));
+                }
+
+                var found = diffuse is null ? null
+                    : own.TryGetValue(diffuse, out var at) ? TextureFiles.Read(r, at)
+                    : files.Find(diffuse);
+                // Render bucket 0 is solid; there the alpha channel of a texture means something else.
+                result.Add((found, r.U8(shader + 0x11) != 0));
+            }
+        }
+        catch (Exception e) when (TextureFiles.IsDamaged(e))
+        {
+            // Drawn grey rather than not at all.
+        }
+        return result;
+    }
+
+    private static DrawableData Read(Resource r, int at, int[] fileToBone, Dictionary<ushort, int>? tags,
+        TextureFiles? textures)
+    {
+        var materials = Materials(r, r.Pointer(at + 0x10), textures);
         var meshes = new List<Mesh>();
         // Player character components have their own skeletons; bone numbers then refer to those.
         var own = r.Pointer(at + 0x18);
@@ -63,9 +110,15 @@ internal static class Drawables
             {
                 var model = r.Pointer(models + m * 8);
                 var geometries = r.Pointer(model + 8);
+                var mapping = r.Pointer(model + 0x20);
                 for (int g = 0, total = r.U16(model + 0x10); g < total; g++)
-                    if (Geometry(r, r.Pointer(geometries + g * 8), fileToBone) is { } mesh)
-                        meshes.Add(mesh);
+                {
+                    if (Geometry(r, r.Pointer(geometries + g * 8), fileToBone) is not { } mesh) continue;
+                    var shader = mapping != 0 ? r.U16(mapping + g * 2) : 0;
+                    meshes.Add(shader < materials.Count
+                        ? mesh with { Texture = materials[shader].Texture, CutOut = materials[shader].CutOut }
+                        : mesh);
+                }
             }
         }
         return new DrawableData(Trim(r.String(r.Pointer(at + 0xA8))), meshes);
@@ -91,18 +144,24 @@ internal static class Drawables
             return offset;
         }
 
-        // Components: 0 position, 1 weights, 2 bone numbers, 3 normal.
+        // Components: 0 position, 1 weights, 2 bone numbers, 3 normal, 6 first texture coordinates.
         if (Type(0) != 6) return null;
         int weights = Type(1) == 0 ? -1 : Offset(1), bones = Type(2) == 0 ? -1 : Offset(2), normalType = Type(3);
         var normalAt = Offset(3);
+        int uvType = Type(6), uvAt = Offset(6);
 
         var palette = r.Pointer(at + 0x68);
         int paletteCount = r.U16(at + 0x72);
 
         var builder = new MeshBuilder(count, fileToBone);
+        if (uvType is 1 or 5) builder.UVs = new Vector2[count];
         for (var v = 0; v < count; v++)
         {
             var p = data + v * stride;
+            if (builder.UVs is { } uvs)
+                uvs[v] = uvType == 5
+                    ? new Vector2(r.F32(p + uvAt), r.F32(p + uvAt + 4))
+                    : new Vector2((float)BitConverter.ToHalf(r.Data, p + uvAt), (float)BitConverter.ToHalf(r.Data, p + uvAt + 2));
             builder.Positions[v] = new Vector3(r.F32(p), r.F32(p + 4), r.F32(p + 8));
             var n = p + normalAt;
             builder.Normals[v] = normalType switch
@@ -129,7 +188,8 @@ internal static class Drawables
     }
 
     /// <summary>.ydd.xml (many models) or .yft.xml (one).</summary>
-    public static List<DrawableData> FromXml(XElement root, int[] fileToBone)
+    /// <param name="folder">Where the model lies; its textures are .dds files there or in a folder named after it.</param>
+    public static List<DrawableData> FromXml(XElement root, int[] fileToBone, string? folder = null)
     {
         var drawables = root.Name.LocalName switch
         {
@@ -139,12 +199,47 @@ internal static class Drawables
             _ => throw new InvalidDataException($"Unsupported model XML: {root.Name.LocalName}."),
         };
 
-        return drawables.Select(d => new DrawableData(Trim((string?)d.Element("Name") ?? ""),
-            Xml.Items(d, "DrawableModelsHigh")
-                .SelectMany(model => Xml.Items(model, "Geometries"))
-                .Select(g => GeometryXml(g, fileToBone))
-                .OfType<Mesh>()
-                .ToList())).ToList();
+        var loaded = new Dictionary<string, Texture?>(StringComparer.OrdinalIgnoreCase);
+        return drawables.Select(d =>
+        {
+            var name = Trim((string?)d.Element("Name") ?? "");
+            var shaders = d.Element("ShaderGroup") is { } group ? Xml.Items(group, "Shaders").ToList() : [];
+            var materials = shaders.Select(s => (
+                Texture: folder is null ? null : DdsTexture(folder, name, Diffuse(s), loaded),
+                CutOut: s.Element("RenderBucket") is { } bucket && Xml.Attribute(bucket, "value") != 0)).ToList();
+
+            var meshes = new List<Mesh>();
+            foreach (var geometry in Xml.Items(d, "DrawableModelsHigh").SelectMany(model => Xml.Items(model, "Geometries")))
+            {
+                if (GeometryXml(geometry, fileToBone) is not { } mesh) continue;
+                var shader = (int)Xml.Value(geometry, "ShaderIndex");
+                meshes.Add(shader >= 0 && shader < materials.Count
+                    ? mesh with { Texture = materials[shader].Texture, CutOut = materials[shader].CutOut }
+                    : mesh);
+            }
+            return new DrawableData(name, meshes);
+        }).ToList();
+    }
+
+    private static string? Diffuse(XElement shader) => Xml.Items(shader, "Parameters")
+        .FirstOrDefault(p => "DiffuseSampler".Equals((string?)p.Attribute("name"), StringComparison.OrdinalIgnoreCase))
+        ?.Element("Name")?.Value;
+
+    private static Texture? DdsTexture(string folder, string model, string? name, Dictionary<string, Texture?> loaded)
+    {
+        // The name comes from the file being read: it must not lead out of the folder.
+        if (string.IsNullOrWhiteSpace(name) || name != Path.GetFileName(name)) return null;
+        if (loaded.TryGetValue(name, out var known)) return known;
+        var path = new[] { Path.Combine(folder, Path.GetFileName(model), name + ".dds"), Path.Combine(folder, name + ".dds") }
+            .FirstOrDefault(File.Exists);
+        try
+        {
+            return loaded[name] = path is null ? null : TextureDecoder.Dds(File.ReadAllBytes(path));
+        }
+        catch (Exception e) when (TextureFiles.IsDamaged(e))
+        {
+            return loaded[name] = null;
+        }
     }
 
     private static Mesh? GeometryXml(XElement geometry, int[] fileToBone)
@@ -160,21 +255,28 @@ internal static class Drawables
             .Select(int.Parse).ToArray();
 
         // Data follows the Layout order; only the first four kinds of components are needed.
-        int weights = -1, bones = -1, normal = -1, column = 0;
+        int weights = -1, bones = -1, normal = -1, uv = -1, column = 0;
         foreach (var component in layout)
         {
             if (component == "BlendWeights") weights = column;
             if (component == "BlendIndices") bones = column;
             if (component == "Normal") normal = column;
-            column += component switch { "Position" or "Normal" => 3, "BlendWeights" or "BlendIndices" => 4, _ => 0 };
-            if (component is not ("Position" or "BlendWeights" or "BlendIndices" or "Normal")) break;
+            if (component == "TexCoord0") uv = column;
+            var width = component switch
+            {
+                "Position" or "Normal" => 3, "BlendWeights" or "BlendIndices" or "Colour0" or "Colour1" => 4, _ => 0,
+            };
+            if (width == 0) break; // the first texture coordinates are the last thing needed
+            column += width;
         }
 
         var lines = text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         var builder = new MeshBuilder(lines.Length, fileToBone);
+        if (uv >= 0) builder.UVs = new Vector2[lines.Length];
         for (var v = 0; v < lines.Length; v++)
         {
             var n = Xml.Numbers(lines[v]);
+            if (builder.UVs is { } uvs && uv + 1 < n.Length) uvs[v] = new Vector2(n[uv], n[uv + 1]);
             builder.Positions[v] = new Vector3(n[0], n[1], n[2]);
             if (normal >= 0) builder.Normals[v] = new Vector3(n[normal], n[normal + 1], n[normal + 2]);
             if (weights < 0 || bones < 0) continue;
@@ -201,6 +303,7 @@ internal static class Drawables
         public Vector3[] Normals { get; } = new Vector3[count];
         private readonly int[] _bones = new int[count * 4];
         private readonly float[] _weights = new float[count * 4];
+        public Vector2[]? UVs { get; set; }
 
         public void Bind(int vertex, int slot, int fileBone, float weight)
         {
@@ -211,6 +314,6 @@ internal static class Drawables
 
         public Mesh? Build(ushort[] triangles) =>
             count == 0 || triangles.Any(i => i >= count) ? null
-                : new Mesh(Positions, Normals, _bones, _weights, triangles);
+                : new Mesh(Positions, Normals, _bones, _weights, triangles) { UVs = UVs };
     }
 }

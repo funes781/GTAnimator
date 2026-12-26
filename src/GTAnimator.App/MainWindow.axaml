@@ -114,6 +114,38 @@
             <Border DockPanel.Dock="Top" Classes="header">
               <TextBlock Classes="heading" Text="{DynamicResource panel.properties}" />
             </Border>
+            <!-- The prop, above the bones; its details show when it is selected. -->
+            <StackPanel x:Name="PropSection" DockPanel.Dock="Top" IsVisible="False" Margin="0,6,0,0">
+              <TextBlock Classes="muted" Text="{DynamicResource panel.prop}" Margin="12,4" />
+              <ListBox x:Name="PropList" Background="Transparent" />
+              <ScrollViewer MaxHeight="330">
+                <StackPanel x:Name="PropDetails" IsVisible="False" Spacing="6" Margin="12,6">
+                  <TextBlock x:Name="PropBoneText" Classes="muted" TextWrapping="Wrap" />
+                  <StackPanel x:Name="PropOffset" Spacing="6">
+                    <TextBlock Classes="muted" Text="{DynamicResource panel.position}" />
+                    <Grid ColumnDefinitions="22,*" RowDefinitions="Auto,4,Auto,4,Auto">
+                    <TextBlock Grid.Row="0" Text="X" VerticalAlignment="Center" />
+                    <NumericUpDown x:Name="PropX" Grid.Row="0" Grid.Column="1" Minimum="-10" Maximum="10" Increment="0.01" FormatString="0.000" />
+                    <TextBlock Grid.Row="2" Text="Y" VerticalAlignment="Center" />
+                    <NumericUpDown x:Name="PropY" Grid.Row="2" Grid.Column="1" Minimum="-10" Maximum="10" Increment="0.01" FormatString="0.000" />
+                    <TextBlock Grid.Row="4" Text="Z" VerticalAlignment="Center" />
+                    <NumericUpDown x:Name="PropZ" Grid.Row="4" Grid.Column="1" Minimum="-10" Maximum="10" Increment="0.01" FormatString="0.000" />
+                    </Grid>
+                    <TextBlock Classes="muted" Text="{DynamicResource panel.rotation}" />
+                    <Grid ColumnDefinitions="22,*" RowDefinitions="Auto,4,Auto,4,Auto">
+                    <TextBlock Grid.Row="0" Text="X" VerticalAlignment="Center" />
+                    <NumericUpDown x:Name="PropRotationX" Grid.Row="0" Grid.Column="1" Minimum="-180" Maximum="180" FormatString="0.0" />
+                    <TextBlock Grid.Row="2" Text="Y" VerticalAlignment="Center" />
+                    <NumericUpDown x:Name="PropRotationY" Grid.Row="2" Grid.Column="1" Minimum="-180" Maximum="180" FormatString="0.0" />
+                    <TextBlock Grid.Row="4" Text="Z" VerticalAlignment="Center" />
+                    <NumericUpDown x:Name="PropRotationZ" Grid.Row="4" Grid.Column="1" Minimum="-180" Maximum="180" FormatString="0.0" />
+                    </Grid>
+                  </StackPanel>
+                  <Button x:Name="DeleteProp" Content="{DynamicResource menu.file.removeProp}"
+                          HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                </StackPanel>
+              </ScrollViewer>
+            </StackPanel>
             <Panel>
               <TextBlock x:Name="NoSkeleton" Classes="muted" Text="{DynamicResource panel.noSkeleton}"
                          HorizontalAlignment="Center" VerticalAlignment="Center" />

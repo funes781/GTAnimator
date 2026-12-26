@@ -15,6 +15,7 @@ public sealed class HeadlessWorld : IWorld
     public Skeleton? Skeleton { get; private set; }
     public AnimationClip Clip { get; private set; } = new("", frameCount: 250, framesPerSecond: 30);
     public string? PedName => _model?.Name;
+    public PedModel? Model => _model;
     public string? Source { get; private set; }
     public int CurrentFrame { get; private set; }
     public int SelectedBone { get; private set; } = -1;
@@ -73,6 +74,28 @@ public sealed class HeadlessWorld : IWorld
         _model = model;
         Skeleton = model.Skeleton;
     }
+
+    public PropModel? Prop { get; private set; }
+    public PropAttachment? Attachment { get; private set; }
+
+    public async Task<IReadOnlyList<string>> PropNames() => (await Game()).PropNames;
+
+    public async Task LoadProp(string nameOrPath)
+    {
+        if (File.Exists(nameOrPath)) Prop = await Task.Run(() => PropSource.FromFile(nameOrPath));
+        else
+        {
+            var game = await Game();
+            var exact = game.PropNames.FirstOrDefault(n => n.Equals(nameOrPath, StringComparison.OrdinalIgnoreCase))
+                ?? throw new ArgumentException($"No prop or file \"{nameOrPath}\". Use list_props to search.");
+            Prop = await Task.Run(() => game.LoadProp(exact));
+        }
+        Attachment = null;
+    }
+
+    public void AttachProp(PropAttachment attachment) => Attachment = attachment;
+
+    public void RemoveProp() => (Prop, Attachment) = (null, null);
 
     public async Task LoadAnimation(string dictionaryOrPath, string? clip)
     {
